@@ -8,6 +8,8 @@
 #include <iterator>
 #endif
 #include "kehmra.h"
+#include "rasta.h"
+#include "system_font.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -16,6 +18,28 @@
 #include <memory>
 
 namespace {
+// RASTA text uses logical coordinates on the final RGB565 frame.
+class CaptionDisplay final : public Display {
+    int w,h;
+    bool portrait;
+    uint16_t* data;
+    size_t index(int x,int y) const {
+        return portrait?size_t(x)*h+(h-1-y):size_t(y)*w+x;
+    }
+public:
+    CaptionDisplay(int width,int height,bool rotate,uint16_t* output):
+        Display(width,height,PixelFormat::RGBA8888),w(width),h(height),portrait(rotate),data(output){}
+    void set_pixel(int x,int y,uint32_t c) override{
+        if(x<0||x>=w||y<0||y>=h)return;
+        data[index(x,y)]=uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
+    }
+    uint32_t get_pixel(int x,int y) const override{
+        if(x<0||x>=w||y<0||y>=h)return 0;
+        const unsigned c=data[index(x,y)],r=c>>11,g=(c>>5)&63,b=c&31;
+        return ((r<<3|r>>2)<<24)|((g<<2|g>>4)<<16)|((b<<3|b>>2)<<8)|255u;
+    }
+    const void* pixels() const override{return nullptr;}
+};
 class CrownDisplay final : public Display {
     int w,h;
     uint8_t* data;
@@ -61,7 +85,7 @@ struct Crown::Impl {
         std::ifstream in(CROWN_PATH,std::ios::binary);
         svg.assign(std::istreambuf_iterator<char>(in),{});
 #endif
-        // Inkscape editor metadata is not part of KEHMRA\x27s drawing subset.
+        // Inkscape editor metadata is not part of KEHMRA's drawing subset.
         const auto named=svg.find("<sodipodi:namedview");
         if(named!=std::string::npos){
             const auto end=svg.find("/>",named);
@@ -96,6 +120,15 @@ struct Crown::Impl {
             const int px=ox+sx,py=oy+sy;
             output[portrait?size_t(px)*h+(h-1-py):size_t(py)*w+px]=color;
         }
+        CaptionDisplay captions(w,h,portrait,output);
+        Rasta text(captions);
+        const int unit=std::max(1,h/180);
+        auto centered=[&](const char* label,int y,int scale,uint32_t color){
+            text.text((w-text.text_width(label,font_system,scale))/2,y,label,color,font_system,scale);
+        };
+        centered("KEHMRA",oy+side+unit,unit,0x000000ffu);
+        centered("Vector graphics / RASTA text / RAITH display",
+                 oy+side+unit*11,std::max(1,unit/2),0x555555ffu);
         return true;
     }
 };
