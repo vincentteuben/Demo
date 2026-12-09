@@ -19,9 +19,10 @@ dep(kehmra https://github.com/vincentteuben/kehmra.git 7e12c1f9aaf0df1a28f8ccbe1
 set(tinyxml2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(tinyxml2 GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git GIT_TAG 10.0.0)
 FetchContent_MakeAvailable(tinyxml2)
-add_library(logo STATIC src/logo.cpp ${rasta_SOURCE_DIR}/src/rasta.cpp ${kehmra_SOURCE_DIR}/src/kehmra.cpp)
+add_library(logo STATIC src/logo.cpp src/spectacle.cpp ${rasta_SOURCE_DIR}/src/rasta.cpp ${kehmra_SOURCE_DIR}/src/kehmra.cpp)
 target_include_directories(logo PRIVATE ${rasta_SOURCE_DIR}/include ${kehmra_SOURCE_DIR}/include)
 target_link_libraries(logo PRIVATE tinyxml2::tinyxml2)
+target_compile_definitions(logo PRIVATE COLOR_LOGO_PATH="${kehmra_SOURCE_DIR}/design/khemra_color.svg")
 target_compile_definitions(logo PRIVATE LOGO_PATH="${kehmra_SOURCE_DIR}/design/khemra_black.svg")
 # The two upstream Display classes have different ABIs and the same global
 # name. Compile RASTA and KEHMRA together under a distinct type name.
@@ -33,3 +34,7 @@ endif()
 add_executable(demo src/main.cpp)
 target_include_directories(demo PRIVATE ${raith_SOURCE_DIR}/include "${contract_dir}")
 target_link_libraries(demo PRIVATE logo SDL3::SDL3)
+
+add_executable(bounce src/bounce_main.cpp)
+target_include_directories(bounce PRIVATE ${raith_SOURCE_DIR}/include "${contract_dir}")
+target_link_libraries(bounce PRIVATE logo SDL3::SDL3)

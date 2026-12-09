@@ -11,3 +11,7 @@ cmake --build build -j
 ```
 
 Escape or close the window to exit. Dependencies are pinned; the original SVG is loaded from the KEHMRA checkout. The logo is rasterized once in RGBA8888 and converted to RGB565 for RAITH. Desktop SDL3 is the initial target.
+
+## Organic spectacle (desktop)
+
+`sh build.sh` now opens the original KEHMRA color SVG in fullscreen at a logical 1280x720. Escape exits. A smooth vector field deforms all path anchors and cubic control points, including circles converted to cubic arcs. KEHMRA rasterizes each animated shape; Demo composites original linear/radial gradients with smoothly fading colors. The gradient adapter is intentionally local to this demo. The previous bouncing logo remains available as `./build/bounce`. The TAB5 target is unchanged.
