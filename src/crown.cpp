@@ -61,6 +61,13 @@ struct Crown::Impl {
         std::ifstream in(CROWN_PATH,std::ios::binary);
         svg.assign(std::istreambuf_iterator<char>(in),{});
 #endif
+        // Inkscape editor metadata is not part of KEHMRA\x27s drawing subset.
+        const auto named=svg.find("<sodipodi:namedview");
+        if(named!=std::string::npos){
+            const auto end=svg.find("/>",named);
+            if(end==std::string::npos)return;
+            svg.erase(named,end+2-named);
+        }
         auto root=svg.find("<svg");
         if(root==std::string::npos)return;
         auto attr=svg.find("viewBox=\"",root);
@@ -78,7 +85,8 @@ struct Crown::Impl {
         std::string animated=svg;
         animated.replace(first,last-first,view);
         surface.clear(0xffffffffu);
-        if(renderer.render_svg(animated.data(),animated.size())!=KehmraStatus::ok)return false;
+        const auto status=renderer.render_svg(animated.data(),animated.size());
+        if(status!=KehmraStatus::ok){std::printf("Crown SVG status: %d\n",int(status));return false;}
         std::fill(output,output+size_t(w)*h,uint16_t(0xffff));
         const int ox=(w-side)/2,oy=(h-side)/2;
         const auto* src=static_cast<const uint8_t*>(surface.pixels());
