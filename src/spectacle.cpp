@@ -13,6 +13,7 @@
 #include <cstring>
 #include <cctype>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,9 @@ struct Gradient {
     std::vector<Stop> stops;
     static constexpr int LUT=1024;
     std::vector<uint32_t> palette;
+    std::unique_ptr<uint16_t,decltype(&std::free)> positions{nullptr,&std::free};
+    int cache_w=0,cache_axis=0; // 1: column, 2: row, 3: full surface
+    static unsigned index(float t){return unsigned(std::clamp(t,0.f,1.f)*LUT+.5f);}
     float ax=0,ay=0,bias=0;
     void prepare(float scale,float ox,float oy){
         float dx=x2-x1,dy=y2-y1;
@@ -59,7 +63,34 @@ struct Gradient {
         for(auto& stop:g.stops)stop.c=fade(stop.c,time);
         for(int i=0;i<=LUT;++i)palette[i]=rgba(g.sample(float(i)/LUT));
     }
-    uint32_t lookup(float t)const{return palette[int(std::clamp(t,0.f,1.f)*LUT+.5f)];}
+    uint32_t lookup(float t)const{return palette[index(t)];}
+    float screen_position(int x,int y,float inv,float ox,float oy)const{
+        return radial?position((x-ox)*inv,(y-oy)*inv):ax*x+ay*y+bias;
+    }
+    void cache(int w,int h,bool portrait,float scale,float ox,float oy){
+        const int pw=portrait?h:w,ph=portrait?w:h;
+        const float dx=portrait?-ay:ax,dy=portrait?ax:ay;
+        cache_axis=!radial && dy==0?1:!radial && dx==0?2:3;
+        cache_w=pw;
+        size_t count=cache_axis==1?size_t(pw):cache_axis==2?size_t(ph):size_t(pw)*ph;
+#ifdef DEMO_EMBEDDED
+        positions.reset(static_cast<uint16_t*>(heap_caps_malloc(count*sizeof(uint16_t),MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
+#else
+        positions.reset(static_cast<uint16_t*>(std::malloc(count*sizeof(uint16_t))));
+#endif
+        if(!positions)return;
+        const float inv=1/scale;
+        for(int py=0;py<(cache_axis==1?1:ph);++py)
+            for(int px=0;px<(cache_axis==2?1:pw);++px){
+                int x=portrait?py:px,y=portrait?h-1-px:py;
+                size_t i=cache_axis==1?size_t(px):cache_axis==2?size_t(py):size_t(py)*pw+px;
+                positions.get()[i]=uint16_t(index(screen_position(x,y,inv,ox,oy)));
+            }
+    }
+    uint32_t cached(int x,int y)const{
+        size_t i=cache_axis==1?size_t(x):cache_axis==2?size_t(y):size_t(y)*cache_w+x;
+        return palette[positions.get()[i]];
+    }
     float position(float x,float y)const{
         float t=0;
         if(radial){
@@ -117,6 +148,7 @@ class Surface final:public Display {
     const Gradient* gradient=nullptr;
     uint32_t solid=0;
     float inv=1,ox=0,oy=0;
+    bool use_cache=true;
     Spectacle::Clock clock=nullptr;
     uint64_t span_us=0;
     static uint16_t pack(uint32_t c){
@@ -124,6 +156,7 @@ class Surface final:public Display {
     }
     uint32_t shade(int x,int y)const{
         if(!gradient)return solid;
+        if(use_cache && gradient->positions)return gradient->cached(x,y);
         if(portrait){int px=x;x=y;y=w-1-px;}
         return gradient->lookup(gradient->radial?
             gradient->position((x-ox)*inv,(y-oy)*inv):
@@ -133,6 +166,7 @@ public:
     Surface(int w,int h,bool portrait):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),portrait(portrait){}
     void begin(uint16_t* out,float scale,float x,float y){data=out;inv=1/scale;ox=x;oy=y;}
     void paint(const Gradient* g,uint32_t c){gradient=g;solid=c;}
+    void enable_cache(bool enabled){use_cache=enabled;}
     void profile(Spectacle::Clock c){clock=c;span_us=0;}
     uint64_t span_time()const{return span_us;}
     void set_pixel(int x,int y,uint32_t c)override{
@@ -209,7 +243,12 @@ struct Spectacle::Impl {
         // Keep the entire artwork on screen, with a small margin for motion.
         scale=std::min(w/1040.f,h/1000.f)*.94f;
         ox=w*.5f-743.f*scale;oy=h*.5f-512.f*scale;
-        for(auto& entry:gradients)entry.second.prepare(scale,ox,oy);
+        for(auto& entry:gradients){
+            entry.second.prepare(scale,ox,oy);
+#if defined(SPECTACLE_POSITION_CACHE)
+            entry.second.cache(w,h,portrait,scale,ox,oy);
+#endif
+        }
         ready=!shapes.empty();
     }
     Point warp(Point p,float t)const{
@@ -286,4 +325,5 @@ struct Spectacle::Impl {
 Spectacle::Spectacle(int w,int h,bool portrait):impl(new Impl(w,h,portrait)){}
 Spectacle::~Spectacle(){delete impl;}
 bool Spectacle::valid()const{return impl->ready;}
+void Spectacle::enable_position_cache(bool enabled){impl->surface.enable_cache(enabled);}
 bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock,Clear clear){return valid()&&output&&impl->frame(float(seconds),output,timing,clock,clear);}

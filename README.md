@@ -23,3 +23,9 @@ pio run -e tab5_spectacle -t upload && pio device monitor -b 115200
 ```
 
 Uses the same animated shapes and gradients as desktop at 1280x720. The original color SVG is embedded; the two RGBA8888 surfaces, RGB565 output and RAITH staging buffer use PSRAM (about 10.55 MiB combined, excluding scanout and other allocations). Serial reports render, blit and present times. The original `tab5` target remains the bouncing benchmark. Full-frame compositing changes most pixels, so incremental presentation will not provide the same benefit as the bouncing demo.
+
+### Fast TAB5 benchmark
+
+`pio run -e tab5_spectacle_fast -t upload && pio device monitor -b 115200`
+
+Uses -O3, 3x3 sampling and cached gradient palette indices. Axis-aligned gradients use one-dimensional caches; other gradients use a 16-bit index per pixel in PSRAM. Allocation failure falls back to computed positions. Startup compares 30 identical animation frames with cache off/on (two warm-up frames excluded), then runs the live animation. The reported benchmark FPS excludes input polling and serial reporting. Other build targets retain their existing settings.

@@ -41,6 +41,33 @@ void setup(){
 #ifdef SPECTACLE_SPAN_PROFILE
     Serial.println("Span profiling enabled");
 #endif
+#ifdef SPECTACLE_AUTO_BENCH
+    // Identical 30 frames in both modes. Keep display work in both tests.
+    for(int mode=0;mode<2;++mode){
+        show->enable_position_cache(mode!=0);
+        uint64_t render=0,present=0;
+        for(int i=0;i<32;++i){
+            M5.update();
+            auto a=esp_timer_get_time();
+            if(!show->frame(double(i%30)/10.0,frame,nullptr,nullptr,hardware_clear)){
+                Serial.println("Benchmark render failed");delete show;show=nullptr;return;
+            }
+            auto b=esp_timer_get_time();
+            display->end_native_frame();
+            if(display->present()!=ESP_OK){
+                Serial.println("Benchmark present failed");delete show;show=nullptr;return;
+            }
+            auto c=esp_timer_get_time();
+            // The first two iterations warm the renderer and are excluded.
+            if(i>=2){render+=b-a;present+=c-b;}
+            yield();
+        }
+        Serial.printf("BENCH AA3 O3 cache=%s | %.2f FPS | render %.2f ms | present %.2f ms\\n",
+            mode?"ON":"OFF",30e6/double(render+present),render/30000.0,present/30000.0);
+    }
+    show->enable_position_cache(true);
+    Serial.println("Benchmark complete; live animation with position cache");
+#endif
     start=last=esp_timer_get_time();
     Serial.printf("Ready: %dx%d | free PSRAM %lu bytes\n",W,H,(unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
