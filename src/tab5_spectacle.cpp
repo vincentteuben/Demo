@@ -1,0 +1,51 @@
+#include <M5Unified.h>
+#include "tab5_framebuffer.h"
+#include "spectacle.h"
+#include <esp_timer.h>
+#include <esp_heap_caps.h>
+#include <new>
+
+static constexpr int W=1280,H=720;
+static Tab5Framebuffer* display=nullptr;
+static Spectacle* show=nullptr;
+static uint16_t* frame=nullptr;
+static int64_t start=0,last=0;
+static uint64_t render_us=0,blit_us=0,present_us=0;
+static unsigned frames=0;
+
+void setup(){
+    M5.begin(M5.config());
+    Serial.begin(115200);
+    M5.Display.setRotation(1);
+    Serial.printf("Organic Spectacle: free PSRAM %lu bytes\n",(unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    display=new(std::nothrow) Tab5Framebuffer();
+    if(!display || !display->valid()){
+        Serial.println("RAITH framebuffer unavailable");delete display;display=nullptr;return;
+    }
+    frame=static_cast<uint16_t*>(heap_caps_malloc(size_t(W)*H*2,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if(!frame){Serial.println("RGB565 frame allocation failed");return;}
+    show=new(std::nothrow) Spectacle(W,H);
+    if(!show || !show->valid()){Serial.println("Spectacle allocation or SVG parsing failed");delete show;show=nullptr;return;}
+    start=last=esp_timer_get_time();
+    Serial.printf("Ready: %dx%d | free PSRAM %lu bytes\n",W,H,(unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+void loop(){
+    if(!display || !frame || !show){delay(100);return;}
+    M5.update();
+    int64_t a=esp_timer_get_time();
+    if(!show->frame(double(a-start)/1e6,frame)){
+        Serial.println("KEHMRA render failed");delete show;show=nullptr;return;
+    }
+    int64_t b=esp_timer_get_time();
+    display->blit_rgb565(0,0,W,H,frame);
+    int64_t c=esp_timer_get_time();
+    if(display->present()!=ESP_OK){Serial.println("RAITH present failed");delay(100);return;}
+    int64_t d=esp_timer_get_time();
+    render_us+=b-a;blit_us+=c-b;present_us+=d-c;++frames;
+    if(d-last>=1000000){
+        Serial.printf("Spectacle: %.2f FPS | render %.2f ms | blit %.2f ms | present %.2f ms\n",
+            frames*1e6/double(d-last),render_us/1000.0/frames,blit_us/1000.0/frames,present_us/1000.0/frames);
+        frames=0;render_us=blit_us=present_us=0;last=d;
+    }
+    yield();
+}

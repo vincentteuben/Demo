@@ -1,4 +1,9 @@
 #include "spectacle.h"
+#ifdef DEMO_EMBEDDED
+#define Display RastaDisplay
+#include <esp_heap_caps.h>
+#include "color_logo_svg.h"
+#endif
 #include "rasta.h"
 #include "kehmra.h"
 #include <tinyxml2.h>
@@ -86,11 +91,20 @@ bool path(const char* s,std::vector<Command>& out){
 class Surface final:public Display {
     int w,h;
 public:
-    std::vector<uint32_t> data;
+    uint32_t* data;
+    size_t count;
     std::vector<int> left,right;
     bool track;
     int top,bottom;
-    Surface(int w,int h,bool track=false):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),data(size_t(w)*h),left(h,w),right(h,0),track(track),top(h),bottom(0){}
+    Surface(int w,int h,bool track=false):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),data(nullptr),count(size_t(w)*h),left(h,w),right(h,0),track(track),top(h),bottom(0){
+#ifdef DEMO_EMBEDDED
+        data=static_cast<uint32_t*>(heap_caps_calloc(count,sizeof(uint32_t),MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+#else
+        data=static_cast<uint32_t*>(std::calloc(count,sizeof(uint32_t)));
+#endif
+    }
+    ~Surface() override {std::free(data);}
+    bool valid()const{return data!=nullptr;}
     void mark(int x,int y,int end){
         if(!track)return;
         left[y]=std::min(left[y],x);right[y]=std::max(right[y],end);
@@ -98,7 +112,7 @@ public:
     }
     void reset_mask(){
         for(int y=top;y<bottom;++y){
-            if(left[y]<right[y])std::fill(data.begin()+size_t(y)*w+left[y],data.begin()+size_t(y)*w+right[y],0u);
+            if(left[y]<right[y])std::fill(data+size_t(y)*w+left[y],data+size_t(y)*w+right[y],0u);
             left[y]=w;right[y]=0;
         }
         top=h;bottom=0;
@@ -109,9 +123,9 @@ public:
     void fill_span(int x,int y,int n,uint32_t c)override{
         if(y<0||y>=h||n<=0)return;
         int a=std::max(0,x),b=std::min(w,x+n);
-        if(a<b){std::fill(data.begin()+size_t(y)*w+a,data.begin()+size_t(y)*w+b,c);mark(a,y,b);}
+        if(a<b){std::fill(data+size_t(y)*w+a,data+size_t(y)*w+b,c);mark(a,y,b);}
     }
-    void clear(uint32_t c)override{std::fill(data.begin(),data.end(),c);}
+    void clear(uint32_t c)override{std::fill(data,data+count,c);}
 };
 }
 struct Spectacle::Impl {
@@ -120,8 +134,13 @@ struct Spectacle::Impl {
     bool ready=false;
     float scale,ox,oy;
     Impl(int width,int height):w(width),h(height),mask(w,h,true),vector(mask),canvas(w,h),raster(canvas){
+        if(!mask.valid() || !canvas.valid() || vector.status()!=KehmraStatus::ok)return;
         tinyxml2::XMLDocument doc;
+#ifdef DEMO_EMBEDDED
+        if(doc.Parse(color_logo_svg,sizeof(color_logo_svg)-1)!=tinyxml2::XML_SUCCESS)return;
+#else
         if(doc.LoadFile(COLOR_LOGO_PATH)!=tinyxml2::XML_SUCCESS)return;
+#endif
         auto root=doc.RootElement();if(!root)return;
         auto defs=root->FirstChildElement("defs");if(!defs)return;
         for(auto g=defs->FirstChildElement();g;g=g->NextSiblingElement()){
@@ -202,7 +221,7 @@ struct Spectacle::Impl {
                 canvas.data[i]=rgba(c);
             }
         }
-        for(size_t i=0;i<canvas.data.size();++i){
+        for(size_t i=0;i<canvas.count;++i){
             uint32_t c=canvas.data[i];out[i]=uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
         }
         return true;

@@ -15,3 +15,11 @@ Escape or close the window to exit. Dependencies are pinned; the original SVG is
 ## Organic spectacle (desktop)
 
 `sh build.sh` now opens the original KEHMRA color SVG in fullscreen at a logical 1280x720. Escape exits. A smooth vector field deforms all path anchors and cubic control points, including circles converted to cubic arcs. KEHMRA rasterizes each animated shape; Demo composites original linear/radial gradients with smoothly fading colors. The gradient adapter is intentionally local to this demo. The previous bouncing logo remains available as `./build/bounce`. The TAB5 target is unchanged.
+
+## Organic spectacle (TAB5)
+
+```sh
+pio run -e tab5_spectacle -t upload && pio device monitor -b 115200
+```
+
+Uses the same animated shapes and gradients as desktop at 1280x720. The original color SVG is embedded; the two RGBA8888 surfaces, RGB565 output and RAITH staging buffer use PSRAM (about 10.55 MiB combined, excluding scanout and other allocations). Serial reports render, blit and present times. The original `tab5` target remains the bouncing benchmark. Full-frame compositing changes most pixels, so incremental presentation will not provide the same benefit as the bouncing demo.
