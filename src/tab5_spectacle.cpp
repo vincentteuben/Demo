@@ -70,9 +70,10 @@ void setup(){
     show->enable_position_cache(true);
     show->enable_fast565(true);
     // Compare steady-state presentation modes with identical animation frames.
-    double rates[2]={0,0};
-    for(int mode=0;mode<2;++mode){
-        if(mode && !display->enable_native_pipeline()){
+    double rates[3]={0,0,0};
+    const unsigned pauses[]={0,80,200};
+    for(int mode=0;mode<3;++mode){
+        if(mode && !display->enable_native_pipeline(16384,pauses[mode])){
             Serial.println("BENCH pipeline unavailable; using synchronous presentation");break;
         }
         uint64_t render=0,submit=0;
@@ -95,13 +96,15 @@ void setup(){
         auto end=esp_timer_get_time();
         if(ok){
             rates[mode]=30e6/double(end-begin);
-            Serial.printf("BENCH pipeline=%s | %.2f FPS | render %.2f ms | submit %.2f ms\n",
-                mode?"ON":"OFF",rates[mode],render/30000.0,submit/30000.0);
+            Serial.printf("BENCH pipeline=%s pause=%u us | %.2f FPS | render %.2f ms | submit %.2f ms\n",
+                mode?"ON":"OFF",pauses[mode],rates[mode],render/30000.0,submit/30000.0);
         } else Serial.println("BENCH presentation failed");
         if(mode)display->disable_native_pipeline();
         if(!ok)break;
     }
-    pipeline=rates[1]>rates[0] && rates[0]>0 && display->enable_native_pipeline();
+    // FPS alone cannot certify DSI scanout health. Keep the known-good path.
+    pipeline=false;
+    Serial.println("Paced modes are experimental; check DSI log for underruns. Live uses synchronous presentation.");
     Serial.printf("Benchmark complete; live pipeline %s\n",pipeline?"ON":"OFF");
     frame=display->begin_native_frame();
 #endif

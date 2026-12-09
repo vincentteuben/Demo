@@ -47,8 +47,14 @@ struct Gradient {
     float x1=0,y1=0,x2=1,y2=0,cx=0,cy=0,r=1,fx=0,fy=0;
     std::vector<Stop> stops;
     static constexpr int LUT=1024;
-    std::vector<uint32_t> palette;
-    std::vector<uint16_t> palette565;
+    std::unique_ptr<uint32_t,decltype(&std::free)> palette{nullptr,&std::free};
+    std::unique_ptr<uint16_t,decltype(&std::free)> palette565{nullptr,&std::free};
+    static void* hot_alloc(size_t bytes){
+#ifdef DEMO_EMBEDDED
+        if(auto p=heap_caps_malloc(bytes,MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT))return p;
+#endif
+        return std::malloc(bytes);
+    }
     std::unique_ptr<uint16_t,decltype(&std::free)> positions{nullptr,&std::free};
     int cache_w=0,cache_axis=0; // 1: column, 2: row, 3: full surface
     static unsigned index(float t){return unsigned(std::clamp(t,0.f,1.f)*LUT+.5f);}
@@ -59,14 +65,16 @@ struct Gradient {
         ax=dx/(scale*den);ay=dy/(scale*den);
         bias=(-ox/scale-x1)*dx/den+(-oy/scale-y1)*dy/den;
     }
-    void update(float time){
+    bool update(float time){
         Gradient g;g.stops=stops;
-        palette.resize(LUT+1);
-        palette565.resize(LUT+1);
+        if(!palette)palette.reset(static_cast<uint32_t*>(hot_alloc((LUT+1)*sizeof(uint32_t))));
+        if(!palette565)palette565.reset(static_cast<uint16_t*>(hot_alloc((LUT+1)*sizeof(uint16_t))));
+        if(!palette || !palette565)return false;
         for(auto& stop:g.stops)stop.c=fade(stop.c,time);
-        for(int i=0;i<=LUT;++i){palette[i]=rgba(g.sample(float(i)/LUT));palette565[i]=rgb565_pack(palette[i]);}
+        for(int i=0;i<=LUT;++i){palette.get()[i]=rgba(g.sample(float(i)/LUT));palette565.get()[i]=rgb565_pack(palette.get()[i]);}
+        return true;
     }
-    uint32_t lookup(float t)const{return palette[index(t)];}
+    uint32_t lookup(float t)const{return palette?palette.get()[index(t)]:0xffffffffu;}
     float screen_position(int x,int y,float inv,float ox,float oy)const{
         return radial?position((x-ox)*inv,(y-oy)*inv):ax*x+ay*y+bias;
     }
@@ -77,7 +85,7 @@ struct Gradient {
         cache_w=pw;
         size_t count=cache_axis==1?size_t(pw):cache_axis==2?size_t(ph):size_t(pw)*ph;
 #ifdef DEMO_EMBEDDED
-        positions.reset(static_cast<uint16_t*>(heap_caps_malloc(count*sizeof(uint16_t),MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
+        positions.reset(static_cast<uint16_t*>(cache_axis!=3?hot_alloc(count*sizeof(uint16_t)):heap_caps_malloc(count*sizeof(uint16_t),MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
 #else
         positions.reset(static_cast<uint16_t*>(std::malloc(count*sizeof(uint16_t))));
 #endif
@@ -92,7 +100,7 @@ struct Gradient {
     }
     uint32_t cached(int x,int y)const{
         size_t i=cache_axis==1?size_t(x):cache_axis==2?size_t(y):size_t(y)*cache_w+x;
-        return palette[positions.get()[i]];
+        return palette?palette.get()[positions.get()[i]]:0xffffffffu;
     }
     float position(float x,float y)const{
         float t=0;
@@ -201,8 +209,8 @@ public:
         if(!gradient->radial && (portrait?gradient->ay:gradient->ax)==0){
             std::fill(dst,dst+(b-a),pack(shade(a,y)));return;
         }
-        if(fast565 && use_cache && gradient->positions){
-            const auto* colors=gradient->palette565.data();
+        if(fast565 && use_cache && gradient->positions && gradient->palette565 && gradient->palette){
+            const auto* colors=gradient->palette565.get();
             if(gradient->cache_axis==2){std::fill(dst,dst+(b-a),colors[gradient->positions.get()[y]]);return;}
             const auto* indices=gradient->positions.get()+(gradient->cache_axis==1?0:size_t(y)*gradient->cache_w)+a;
             for(int i=a;i<b;++i)*dst++=colors[*indices++];
@@ -313,7 +321,7 @@ struct Spectacle::Impl {
         result.clear+=now()-start;
         start=now();
 #ifndef SPECTACLE_FLAT
-        for(auto& entry:gradients)entry.second.update(t);
+        for(auto& entry:gradients)if(!entry.second.update(t))return false;
 #endif
         result.gradient+=now()-start;
         for(auto& s:shapes){
