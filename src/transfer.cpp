@@ -9,10 +9,11 @@ static constexpr size_t N=W*H, Bytes=N*2;
 static uint16_t *native,*swapped;
 static uint16_t colors[]={0xf800,0x07e0,0x001f,0xffff};
 static void pattern(int frame){
-    for(int y=0;y<H;++y) for(int x=0;x<W;++x){
-        uint16_t c=colors[((x/(W/4))+frame)%4];
-        native[y*W+x]=c;
-        swapped[y*W+x]=uint16_t((c<<8)|(c>>8));
+    const int w=M5.Display.width(),h=M5.Display.height();
+    for(int y=0;y<h;++y) for(int x=0;x<w;++x){
+        uint16_t c=colors[((x/(w/4))+frame)%4];
+        native[y*w+x]=c;
+        swapped[y*w+x]=uint16_t((c<<8)|(c>>8));
     }
 }
 static void run(int mode,const char* name){
@@ -23,8 +24,8 @@ static void run(int mode,const char* name){
         auto start=esp_timer_get_time();
         M5.Display.startWrite();
         M5.Display.setSwapBytes(mode==0);
-        if(mode==2) M5.Display.pushImageDMA(0,0,W,H,native);
-        else M5.Display.pushImage(0,0,W,H,mode==0?swapped:native);
+        if(mode==2) M5.Display.pushImageDMA(0,0,M5.Display.width(),M5.Display.height(),native);
+        else M5.Display.pushImage(0,0,M5.Display.width(),M5.Display.height(),mode==0?swapped:native);
         M5.Display.waitDMA();
         M5.Display.endWrite();
         M5.Display.waitDisplay();
@@ -39,7 +40,12 @@ static void direct(){
     // not logical landscape rotation. Use solid alternating colors.
     auto panel=static_cast<lgfx::Panel_DSI*>(M5.Display.panel());
     const auto& cfg=panel->config_detail();
-    if(!cfg.buffer || cfg.buffer_length<Bytes){
+    const auto pc=panel->config();
+    const auto depth=panel->getColorDepth();
+    Serial.printf("DSI buffer=%p length=%lu physical=%ux%u depth=%u offset_rotation=%u\n",cfg.buffer,(unsigned long)cfg.buffer_length,(unsigned)pc.panel_width,(unsigned)pc.panel_height,(unsigned)depth,(unsigned)pc.offset_rotation);
+    // Panel_DSI::init obtains a full DPI framebuffer and constructs rows
+    // using the physical width and write depth. RGB565 rows here are aligned.
+    if(!cfg.buffer || size_t(pc.panel_width)*pc.panel_height!=N || (pc.panel_width*2)%4 || (depth!=lgfx::rgb565_nonswapped && depth!=lgfx::rgb565_2Byte) || (cfg.buffer_length && cfg.buffer_length<Bytes)){
         Serial.println("D: skipped (no accessible full-size DSI framebuffer)");
         return;
     }
@@ -71,7 +77,15 @@ void loop(){
     run(0,"A swapped pushImage");
     run(1,"B native pushImage");
     run(2,"C native pushImageDMA");
+    auto panel=M5.Display.panel();
+    const auto pc=panel->config();
+    const unsigned native_rotation=(4-(pc.offset_rotation&3))%4 | (pc.offset_rotation&4);
+    M5.Display.setRotation(native_rotation);
+    Serial.printf("Native rotation: %u | resolution: %dx%d | depth: %u\n",native_rotation,M5.Display.width(),M5.Display.height(),(unsigned)M5.Display.getColorDepth());
+    run(0,"E unrotated swapped pushImage");
+    run(1,"F unrotated native pushImage");
     direct();
+    M5.Display.setRotation(1);
     M5.Display.setSwapBytes(false);
     delay(2000);
 }
