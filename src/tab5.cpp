@@ -11,6 +11,7 @@ static uint32_t previous;
 static uint64_t clock_us(){return uint64_t(esp_timer_get_time());}
 static void report(const char* s){Serial.print(s);}
 static Profiler profiler(clock_us,report);
+static bool ppa_was_active=false;
 void setup(){
     M5.begin(M5.config());
     Serial.begin(115200);
@@ -31,7 +32,11 @@ void setup(){
         fallback=new Framebuffer(W,H,buffer);
         M5.Display.setSwapBytes(true);
         Serial.println("RAITH fallback: pushImage");
-    } else Serial.println("RAITH direct DSI framebuffer");
+    } else {
+        Serial.println("RAITH direct DSI framebuffer");
+        Serial.println(direct->ppa_active()?"PPA fill enabled":"PPA unavailable: CPU fill");
+    }
+    ppa_was_active=direct && direct->ppa_active();
     previous=millis();
 }
 void loop(){
@@ -45,6 +50,10 @@ void loop(){
     profiler.end(Profiler::Hardware);
     if(direct){
         animation.frame(*direct,sprite,dt,profiler);
+        if(ppa_was_active && !direct->ppa_active()){
+            Serial.println("PPA rejected fill: switched to CPU fallback");
+            ppa_was_active=false;
+        }
         if(direct->present()!=ESP_OK){
             Serial.println("DSI cache flush failed");delay(100);
         }
