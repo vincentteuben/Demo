@@ -19,3 +19,10 @@ for name, repo, revision in deps:
         subprocess.check_call(["git", "-C", str(path), "fetch", "origin", revision])
         subprocess.check_call(["git", "-C", str(path), "checkout", "--detach", revision])
 env.Append(CPPPATH=[str(root / "raith/include"), str(root / "contracts"), str(root / "rasta/include"), str(root / "kehmra/include"), str(root / "tinyxml2"), str(root)])
+
+# Embed the original crown from the pinned KEHMRA checkout.
+crown = (root / "kehmra/design/crown.svg").read_text(encoding="utf-8")
+header = 'static const char crown_svg[] = R"CROWN_SVG(' + crown + ')CROWN_SVG";\n'
+destination = root / "crown_svg.h"
+if not destination.exists() or destination.read_text(encoding="utf-8") != header:
+    destination.write_text(header, encoding="utf-8")

@@ -10,7 +10,13 @@ Install CMake, a C++ compiler, Git and SDL3 development libraries.
 sh build.sh
 ```
 
-Escape exits. The original bouncing logo is available as `./build/bounce`.
+The default demo displays the original `design/crown.svg` from KEHMRA on a white canvas, with slow viewport motion and gentle breathing. Original geometry and colors are preserved; KEHMRA renders the SVG each frame. Escape exits.
+
+- `./build/demo`: crown showcase (default).
+- `./build/spectacle`: original colorful organic animation.
+- `./build/bounce`: original bouncing logo benchmark.
+
+TAB5 crown showcase: `pio run -e tab5_crown -t upload && pio device monitor -b 115200`. The existing spectacle and benchmark targets are unchanged. The crown uses a square RGBA drawing surface and native RGB565 presentation; it is not the spectacle performance benchmark.
 
 ## TAB5
 

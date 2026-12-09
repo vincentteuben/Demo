@@ -1,15 +1,15 @@
 #include <SDL3/SDL.h>
 #include "raith.h"
-#include "spectacle.h"
+#include "crown.h"
 #include <cstdio>
 static constexpr int W=1280,H=720;
 static uint8_t buffer[W*H*2];
 static uint16_t native[W*H];
 int main(){
-    Spectacle show(W,H);
-    if(!show.valid()){std::fprintf(stderr,"Cannot load original KEHMRA color SVG\n");return 1;}
+    Crown show(W,H);
+    if(!show.valid()){std::fprintf(stderr,"Cannot load original crown SVG\n");return 1;}
     if(!SDL_Init(SDL_INIT_VIDEO))return 1;
-    auto window=SDL_CreateWindow("KEHMRA — Organic Spectacle",W,H,SDL_WINDOW_FULLSCREEN);
+    auto window=SDL_CreateWindow("KEHMRA — Crown",W,H,SDL_WINDOW_FULLSCREEN);
     auto renderer=window?SDL_CreateRenderer(window,nullptr):nullptr;
     auto texture=renderer?SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STREAMING,W,H):nullptr;
     if(!texture){std::fprintf(stderr,"%s\n",SDL_GetError());SDL_Quit();return 1;}
@@ -29,7 +29,7 @@ int main(){
         SDL_UpdateTexture(texture,nullptr,native,W*2);
         SDL_RenderClear(renderer);SDL_RenderTexture(renderer,texture,nullptr,nullptr);SDL_RenderPresent(renderer);
         ++frames;auto now=SDL_GetTicksNS();
-        if(now-last>=1000000000ull){std::printf("Spectacle: %.2f FPS\n",frames*1e9/double(now-last));frames=0;last=now;}
+        if(now-last>=1000000000ull){std::printf("Crown: %.2f FPS\n",frames*1e9/double(now-last));frames=0;last=now;}
     }
     SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();
     return 0;
