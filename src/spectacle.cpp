@@ -117,6 +117,8 @@ class Surface final:public Display {
     const Gradient* gradient=nullptr;
     uint32_t solid=0;
     float inv=1,ox=0,oy=0;
+    Spectacle::Clock clock=nullptr;
+    uint64_t span_us=0;
     static uint16_t pack(uint32_t c){
         return uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
     }
@@ -131,6 +133,8 @@ public:
     Surface(int w,int h,bool portrait):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),portrait(portrait){}
     void begin(uint16_t* out,float scale,float x,float y){data=out;inv=1/scale;ox=x;oy=y;}
     void paint(const Gradient* g,uint32_t c){gradient=g;solid=c;}
+    void profile(Spectacle::Clock c){clock=c;span_us=0;}
+    uint64_t span_time()const{return span_us;}
     void set_pixel(int x,int y,uint32_t c)override{
         if(x<0||x>=w||y<0||y>=h)return;
         unsigned a=c&255;if(!a)return;
@@ -148,6 +152,7 @@ public:
     uint32_t get_pixel(int,int)const override{return 0;}
     const void* pixels()const override{return nullptr;}
     void fill_span(int x,int y,int n,uint32_t c)override{
+        struct Timer {Spectacle::Clock clock;uint64_t& total;uint64_t start;~Timer(){if(clock)total+=clock()-start;}} timer{clock,span_us,clock?clock():0};
         if(y<0||y>=h||n<=0)return;
         int a=std::max(0,x),b=std::min(w,x+n);
         if(a>=b)return;
@@ -216,7 +221,8 @@ struct Spectacle::Impl {
         Point q={ox+(743+(x-743)*breath+dx)*scale,oy+(512+(y-512)*breath+dy)*scale};
         return portrait?Point{float(h)-q.y,q.x}:q;
     }
-    void shape(const Shape& s,float t){
+    void shape(const Shape& s,float t,Spectacle::Timing& result,Spectacle::Clock clock){
+        uint64_t start=clock?clock():0;
         vector.begin_path();
         auto move=[&](Point p){p=warp(p,t);vector.move_to(p.x,p.y);};
         auto line=[&](Point p){p=warp(p,t);vector.line_to(p.x,p.y);};
@@ -233,16 +239,22 @@ struct Spectacle::Impl {
             else if(c.kind=='C')cubic(c.p[0],c.p[1],c.p[2]);else vector.close_path();
         }
         KehmraPaint paint;paint.fill=0xffffffff;paint.rule=s.evenodd?FillRule::evenodd:FillRule::nonzero;
+        if(clock)result.geometry+=clock()-start;
+        start=clock?clock():0;
         vector.draw_path(paint);
+        if(clock)result.raster+=clock()-start;
     }
-    bool frame(float t,uint16_t* out,Spectacle::Timing* timing,Spectacle::Clock clock){
+    bool frame(float t,uint16_t* out,Spectacle::Timing* timing,Spectacle::Clock clock,Spectacle::Clear clear){
         Spectacle::Timing result{};
         auto now=[&](){return clock?clock():uint64_t(0);};
         auto start=now();
         // Deep, slowly breathing background. Use original gradients on every shape.
         RGB bg=mix({5,5,16},{22,5,32},.5f+.5f*std::sin(t*.22f));
         surface.begin(out,scale,ox,oy);
-        surface.clear(rgba(bg));
+        uint32_t packed=rgba(bg);
+        uint16_t rgb565=uint16_t(((packed>>16)&0xf800)|((packed>>13)&0x07e0)|((packed>>11)&0x001f));
+        if(!clear || !clear(rgb565))surface.clear(packed);
+        surface.profile(clock);
         result.clear+=now()-start;
         start=now();
         for(auto& entry:gradients)entry.second.update(t);
@@ -251,10 +263,11 @@ struct Spectacle::Impl {
             start=now();
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
             surface.paint(g,rgba(fade(s.solid,t)));
-            shape(s,t);
+            shape(s,t,result,clock);
             if(vector.status()!=KehmraStatus::ok)return false;
             result.vector+=now()-start; // includes direct gradient shading
         }
+        result.spans=surface.span_time();
         result.convert=0;
         if(timing)*timing=result;
         return true;
@@ -263,4 +276,4 @@ struct Spectacle::Impl {
 Spectacle::Spectacle(int w,int h,bool portrait):impl(new Impl(w,h,portrait)){}
 Spectacle::~Spectacle(){delete impl;}
 bool Spectacle::valid()const{return impl->ready;}
-bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock){return valid()&&output&&impl->frame(float(seconds),output,timing,clock);}
+bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock,Clear clear){return valid()&&output&&impl->frame(float(seconds),output,timing,clock,clear);}

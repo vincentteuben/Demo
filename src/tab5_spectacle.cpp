@@ -13,6 +13,7 @@ static int64_t start=0,last=0;
 static uint64_t render_us=0,blit_us=0,present_us=0;
 static unsigned frames=0;
 static Spectacle::Timing totals{};
+static bool hardware_clear(uint16_t c){return display->clear_native_frame(c);}
 static uint64_t clock_us(){return uint64_t(esp_timer_get_time());}
 
 void setup(){
@@ -37,7 +38,7 @@ void loop(){
     M5.update();
     int64_t a=esp_timer_get_time();
     Spectacle::Timing timing{};
-    if(!show->frame(double(a-start)/1e6,frame,&timing,clock_us)){
+    if(!show->frame(double(a-start)/1e6,frame,&timing,clock_us,hardware_clear)){
         Serial.println("KEHMRA render failed");delete show;show=nullptr;return;
     }
     int64_t b=esp_timer_get_time();
@@ -45,6 +46,7 @@ void loop(){
     int64_t c=esp_timer_get_time();
     if(display->present()!=ESP_OK){Serial.println("RAITH present failed");delay(100);return;}
     int64_t d=esp_timer_get_time();
+    totals.geometry+=timing.geometry;totals.raster+=timing.raster;totals.spans+=timing.spans;
     totals.clear+=timing.clear;totals.vector+=timing.vector;totals.gradient+=timing.gradient;totals.convert+=timing.convert;
     render_us+=b-a;blit_us+=c-b;present_us+=d-c;++frames;
     if(d-last>=1000000){
@@ -53,6 +55,9 @@ void loop(){
         Serial.printf("  clear %.2f | vector %.2f | gradient %.2f | convert %.2f ms | SRM %s\n",
             totals.clear/1000.0/frames,totals.vector/1000.0/frames,totals.gradient/1000.0/frames,totals.convert/1000.0/frames,
             "bypassed");
+        Serial.printf("  geometry %.2f | raster+shade %.2f | opaque spans %.2f (subset) ms | clear %s | present %s\n",
+            totals.geometry/1000.0/frames,totals.raster/1000.0/frames,totals.spans/1000.0/frames,
+            display->ppa_active()?"PPA":"CPU",display->last_present_dma()?"AXI GDMA":"CPU memcpy");
         totals={};frames=0;render_us=blit_us=present_us=0;last=d;
     }
     yield();

@@ -9,7 +9,8 @@ public:
     Spectacle(const Spectacle&)=delete;
     Spectacle& operator=(const Spectacle&)=delete;
     bool valid() const;
-    struct Timing { uint64_t clear=0, vector=0, gradient=0, convert=0; };
+    struct Timing { uint64_t clear=0, vector=0, gradient=0, convert=0, geometry=0, raster=0, spans=0; };
     using Clock = uint64_t (*)();
-    bool frame(double seconds,uint16_t* output,Timing* timing=nullptr,Clock clock=nullptr);
+    using Clear = bool (*)(uint16_t);
+    bool frame(double seconds,uint16_t* output,Timing* timing=nullptr,Clock clock=nullptr,Clear clear=nullptr);
 };
