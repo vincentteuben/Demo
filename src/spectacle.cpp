@@ -44,7 +44,23 @@ struct Gradient {
     bool radial=false;
     float x1=0,y1=0,x2=1,y2=0,cx=0,cy=0,r=1,fx=0,fy=0;
     std::vector<Stop> stops;
-    RGB sample(float x,float y)const{
+    static constexpr int LUT=1024;
+    std::vector<uint32_t> palette;
+    float ax=0,ay=0,bias=0;
+    void prepare(float scale,float ox,float oy){
+        float dx=x2-x1,dy=y2-y1;
+        float den=std::max(dx*dx+dy*dy,1e-8f);
+        ax=dx/(scale*den);ay=dy/(scale*den);
+        bias=(-ox/scale-x1)*dx/den+(-oy/scale-y1)*dy/den;
+    }
+    void update(float time){
+        Gradient g;g.stops=stops;
+        palette.resize(LUT+1);
+        for(auto& stop:g.stops)stop.c=fade(stop.c,time);
+        for(int i=0;i<=LUT;++i)palette[i]=rgba(g.sample(float(i)/LUT));
+    }
+    uint32_t lookup(float t)const{return palette[int(std::clamp(t,0.f,1.f)*LUT+.5f)];}
+    float position(float x,float y)const{
         float t=0;
         if(radial){
             float dx=x-fx,dy=y-fy,ox=fx-cx,oy=fy-cy;
@@ -55,7 +71,9 @@ struct Gradient {
             float dx=x2-x1,dy=y2-y1;
             t=((x-x1)*dx+(y-y1)*dy)/std::max(dx*dx+dy*dy,1e-8f);
         }
-        t=std::clamp(t,0.f,1.f);
+        return std::clamp(t,0.f,1.f);
+    }
+    RGB sample(float t)const{
         if(stops.empty())return {255,255,255};
         if(t<=stops.front().offset)return stops.front().c;
         for(size_t i=1;i<stops.size();++i)if(t<=stops[i].offset){
@@ -170,6 +188,7 @@ struct Spectacle::Impl {
         // Keep the entire artwork on screen, with a small margin for motion.
         scale=std::min(w/1040.f,h/1000.f)*.94f;
         ox=w*.5f-743.f*scale;oy=h*.5f-512.f*scale;
+        for(auto& entry:gradients)entry.second.prepare(scale,ox,oy);
         ready=!shapes.empty();
     }
     Point warp(Point p,float t)const{
@@ -207,20 +226,23 @@ struct Spectacle::Impl {
         RGB bg=mix({5,5,16},{22,5,32},.5f+.5f*std::sin(t*.22f));
         raster.clear(rgba(bg));
         result.clear+=now()-start;
+        start=now();
+        for(auto& entry:gradients)entry.second.update(t);
+        result.gradient+=now()-start;
         for(auto& s:shapes){
             start=now();mask.reset_mask();shape(s,t);
             result.vector+=now()-start;
             start=now();
             if(vector.status()!=KehmraStatus::ok)return false;
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
-            // Fade gradient stops once per frame, rather than calculating hue per pixel.
-            Gradient animated;if(g){animated=*g;for(auto& stop:animated.stops)stop.c=fade(stop.c,t);g=&animated;}
-            RGB solid=fade(s.solid,t);
+            const uint32_t solid=rgba(fade(s.solid,t));
             for(int y=mask.top;y<mask.bottom;++y)for(int x=mask.left[y];x<mask.right[y];++x){
                 size_t i=size_t(y)*w+x;
                 unsigned alpha=mask.data[i]&255;if(!alpha)continue;
-                RGB c=g?g->sample((x-ox)/scale,(y-oy)/scale):solid;
-                if(alpha!=255){
+                uint32_t packed=g?g->lookup(g->radial?g->position((x-ox)/scale,(y-oy)/scale):g->ax*x+g->ay*y+g->bias):solid;
+                if(alpha==255){canvas.data[i]=packed;continue;}
+                RGB c={float(packed>>24),float((packed>>16)&255),float((packed>>8)&255)};
+                {
                     uint32_t d=canvas.data[i];RGB base={float(d>>24),float((d>>16)&255),float((d>>8)&255)};
                     c=mix(base,c,alpha/255.f);
                 }
