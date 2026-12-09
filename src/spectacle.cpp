@@ -30,16 +30,18 @@ uint32_t rgba(RGB c){
     auto b=[](float v){return uint32_t(std::clamp(v,0.f,255.f)+.5f);};
     return b(c.r)<<24 | b(c.g)<<16 | b(c.b)<<8 | 255u;
 }
-RGB fade(RGB c,float t){
-    // Smooth hue rotation with a small luminance modulation; no random jumps.
-    float a=0.55f*t, co=std::cos(a),si=std::sin(a);
-    float l=(c.r+c.g+c.b)/3;
-    float k=.577350269f*si;
-    RGB h={l+(c.r-l)*co+(c.g-c.b)*k,
-           l+(c.g-l)*co+(c.b-c.r)*k,
-           l+(c.b-l)*co+(c.r-c.g)*k};
-    return mix(c,h,.65f+.25f*std::sin(t*.19f));
-}
+struct HueRotation {
+    float cosine,sine_weight,amount;
+    explicit HueRotation(float t):cosine(std::cos(.55f*t)),
+        sine_weight(.577350269f*std::sin(.55f*t)),amount(.65f+.25f*std::sin(t*.19f)){}
+    RGB apply(RGB c)const{
+        float l=(c.r+c.g+c.b)/3;
+        RGB h={l+(c.r-l)*cosine+(c.g-c.b)*sine_weight,
+               l+(c.g-l)*cosine+(c.b-c.r)*sine_weight,
+               l+(c.b-l)*cosine+(c.r-c.g)*sine_weight};
+        return mix(c,h,amount);
+    }
+};
 static uint16_t rgb565_pack(uint32_t c){return uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));}
 struct Stop {float offset;RGB c;};
 struct Gradient {
@@ -49,6 +51,7 @@ struct Gradient {
     static constexpr int LUT=1024;
     std::unique_ptr<uint32_t,decltype(&std::free)> palette{nullptr,&std::free};
     std::unique_ptr<uint16_t,decltype(&std::free)> palette565{nullptr,&std::free};
+    std::unique_ptr<uint16_t,decltype(&std::free)> row565{nullptr,&std::free};
     static void* hot_alloc(size_t bytes){
 #ifdef DEMO_EMBEDDED
         if(auto p=heap_caps_malloc(bytes,MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT))return p;
@@ -65,13 +68,30 @@ struct Gradient {
         ax=dx/(scale*den);ay=dy/(scale*den);
         bias=(-ox/scale-x1)*dx/den+(-oy/scale-y1)*dy/den;
     }
-    bool update(float time){
-        Gradient g;g.stops=stops;
+    bool update(const HueRotation& hue){
         if(!palette)palette.reset(static_cast<uint32_t*>(hot_alloc((LUT+1)*sizeof(uint32_t))));
         if(!palette565)palette565.reset(static_cast<uint16_t*>(hot_alloc((LUT+1)*sizeof(uint16_t))));
         if(!palette || !palette565)return false;
-        for(auto& stop:g.stops)stop.c=fade(stop.c,time);
-        for(int i=0;i<=LUT;++i){palette.get()[i]=rgba(g.sample(float(i)/LUT));palette565.get()[i]=rgb565_pack(palette.get()[i]);}
+        auto store=[&](int i,RGB c){
+            palette.get()[i]=rgba(c);
+            palette565.get()[i]=rgb565_pack(palette.get()[i]);
+        };
+        int i=0;
+        RGB left{255,255,255};
+        if(!stops.empty()){
+            left=hue.apply(stops.front().c);
+            for(;i<=LUT && float(i)/LUT<=stops.front().offset;++i)store(i,left);
+            for(size_t j=1;j<stops.size();++j){
+                const float offset=stops[j-1].offset,end=stops[j].offset;
+                const float width=std::max(end-offset,1e-8f);
+                const RGB right=hue.apply(stops[j].c);
+                for(;i<=LUT && float(i)/LUT<=end;++i)
+                    store(i,mix(left,right,(float(i)/LUT-offset)/width));
+                left=right;
+            }
+        }
+        for(;i<=LUT;++i)store(i,left);
+        if(row565)for(int x=0;x<cache_w;++x)row565.get()[x]=palette565.get()[positions.get()[x]];
         return true;
     }
     uint32_t lookup(float t)const{return palette?palette.get()[index(t)]:0xffffffffu;}
@@ -90,6 +110,7 @@ struct Gradient {
         positions.reset(static_cast<uint16_t*>(std::malloc(count*sizeof(uint16_t))));
 #endif
         if(!positions)return;
+        if(cache_axis==1)row565.reset(static_cast<uint16_t*>(hot_alloc(count*sizeof(uint16_t))));
         const float inv=1/scale;
         for(int py=0;py<(cache_axis==1?1:ph);++py)
             for(int px=0;px<(cache_axis==2?1:pw);++px){
@@ -163,6 +184,8 @@ class Surface final:public Display {
     bool fast565=true;
     Spectacle::Clock clock=nullptr;
     uint64_t span_us=0;
+    int first_row=0,end_row=0;
+    void include_row(int y){first_row=std::min(first_row,y);end_row=std::max(end_row,y+1);}
     static uint16_t pack(uint32_t c){
         return uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
     }
@@ -176,7 +199,12 @@ class Surface final:public Display {
     }
 public:
     Surface(int w,int h,bool portrait):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),portrait(portrait){}
-    void begin(uint16_t* out,float scale,float x,float y){data=out;inv=1/scale;ox=x;oy=y;}
+    void begin(uint16_t* out,float scale,float x,float y){
+        data=out;inv=1/scale;ox=x;oy=y;first_row=h;end_row=0;
+    }
+    Spectacle::FrameInfo frame_info(uint16_t background) const {
+        return {background,std::min(first_row,end_row),end_row};
+    }
     void paint(const Gradient* g,uint32_t c){gradient=g;solid=c;}
     void enable_cache(bool enabled){use_cache=enabled;}
     void enable_fast565(bool enabled){fast565=enabled;}
@@ -185,6 +213,7 @@ public:
     void set_pixel(int x,int y,uint32_t c)override{
         if(x<0||x>=w||y<0||y>=h)return;
         unsigned a=c&255;if(!a)return;
+        include_row(y);
         auto& dst=data[size_t(y)*w+x];
         uint32_t p=shade(x,y);
         if(a==255){dst=pack(p);return;}
@@ -204,6 +233,7 @@ public:
         int a=std::max(0,x),b=std::min(w,x+n);
         if(a>=b)return;
         if((c&255)!=255){for(int i=a;i<b;++i)set_pixel(i,y,c);return;}
+        include_row(y);
         auto dst=data+size_t(y)*w+a;
         if(!gradient){std::fill(dst,dst+(b-a),pack(solid));return;}
         if(!gradient->radial && (portrait?gradient->ay:gradient->ax)==0){
@@ -211,7 +241,10 @@ public:
         }
         if(fast565 && use_cache && gradient->positions && gradient->palette565 && gradient->palette){
             const auto* colors=gradient->palette565.get();
-            if(gradient->cache_axis==2){std::fill(dst,dst+(b-a),colors[gradient->positions.get()[y]]);return;}
+            if(gradient->row565){
+                std::memcpy(dst,gradient->row565.get()+a,size_t(b-a)*sizeof *dst);
+                return;
+            }
             const auto* indices=gradient->positions.get()+(gradient->cache_axis==1?0:size_t(y)*gradient->cache_w)+a;
             for(int i=a;i<b;++i)*dst++=colors[*indices++];
             return;
@@ -303,7 +336,8 @@ struct Spectacle::Impl {
         vector.draw_path(paint);
         if(clock)result.raster+=clock()-start;
     }
-    bool frame(float t,uint16_t* out,Spectacle::Timing* timing,Spectacle::Clock clock,Spectacle::Clear clear){
+    bool frame(float t,uint16_t* out,Spectacle::Timing* timing,Spectacle::Clock clock,Spectacle::Clear clear,
+               Spectacle::FrameInfo* info){
         Spectacle::Timing result{};
         auto now=[&](){return clock?clock():uint64_t(0);};
         auto start=now();
@@ -320,17 +354,18 @@ struct Spectacle::Impl {
 #endif
         result.clear+=now()-start;
         start=now();
+        const HueRotation hue(t);
 #ifndef SPECTACLE_FLAT
-        for(auto& entry:gradients)if(!entry.second.update(t))return false;
+        for(auto& entry:gradients)if(!entry.second.update(hue))return false;
 #endif
         result.gradient+=now()-start;
         for(auto& s:shapes){
             start=now();
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
 #ifdef SPECTACLE_FLAT
-            surface.paint(nullptr,rgba(fade(g?g->sample(.5f):s.solid,t)));
+            surface.paint(nullptr,rgba(hue.apply(g?g->sample(.5f):s.solid)));
 #else
-            surface.paint(g,rgba(fade(s.solid,t)));
+            surface.paint(g,g?0:rgba(hue.apply(s.solid)));
 #endif
             shape(s,t,result,clock);
             if(vector.status()!=KehmraStatus::ok)return false;
@@ -339,6 +374,7 @@ struct Spectacle::Impl {
         result.spans=surface.span_time();
         result.convert=0;
         if(timing)*timing=result;
+        if(info)*info=surface.frame_info(rgb565);
         return true;
     }
 };
@@ -347,4 +383,6 @@ Spectacle::~Spectacle(){delete impl;}
 bool Spectacle::valid()const{return impl->ready;}
 void Spectacle::enable_position_cache(bool enabled){impl->surface.enable_cache(enabled);}
 void Spectacle::enable_fast565(bool enabled){impl->surface.enable_fast565(enabled);}
-bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock,Clear clear){return valid()&&output&&impl->frame(float(seconds),output,timing,clock,clear);}
+bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock,Clear clear,FrameInfo* info){
+    return valid()&&output&&impl->frame(float(seconds),output,timing,clock,clear,info);
+}

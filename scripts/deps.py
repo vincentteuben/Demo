@@ -1,5 +1,6 @@
 Import("env")
 from pathlib import Path
+import runpy
 import subprocess
 root = Path(env.subst("$PROJECT_DIR")) / ".pio" / "demo-deps"
 root.mkdir(parents=True, exist_ok=True)
@@ -18,4 +19,7 @@ for name, repo, revision in deps:
     if subprocess.call(["git", "-C", str(path), "checkout", "--detach", revision]):
         subprocess.check_call(["git", "-C", str(path), "fetch", "origin", revision])
         subprocess.check_call(["git", "-C", str(path), "checkout", "--detach", revision])
-env.Append(CPPPATH=[str(root / "raith/include"), str(root / "contracts"), str(root / "rasta/include"), str(root / "kehmra/include"), str(root / "tinyxml2"), str(root)])
+patched = root.with_name("demo-patched")
+prepare = runpy.run_path(str(Path(env.subst("$PROJECT_DIR")) / "scripts/patched_deps.py"))["prepare"]
+prepare(root, patched)
+env.Append(CPPPATH=[str(patched / "raith/include"), str(patched), str(root / "raith/include"), str(root / "contracts"), str(root / "rasta/include"), str(root / "kehmra/include"), str(root / "tinyxml2"), str(root)])

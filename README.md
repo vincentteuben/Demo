@@ -18,6 +18,17 @@ Escape exits. The original bouncing logo is available as `./build/bounce`.
 pio run -e tab5_spectacle_fast -t upload && pio device monitor -b 115200
 ```
 
-The fast target uses -O3, 3x3 coverage sampling, cached gradient positions, RGB565 span palettes, PPA clear and synchronous CPU presentation. It renders directly in the native portrait staging buffer. Startup compares three shading modes over the same 30 animation frames (two warm-up frames excluded), then starts the live animation. The renderer retains full resolution, animated gradients and the pulsing background. Color palettes and one-dimensional caches prefer internal SRAM; full two-dimensional caches use PSRAM. See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for measurements and next steps.
+The fast target uses `-O3`, 3×3 coverage sampling, cached gradient positions, RGB565 spans, PPA clear and synchronous CPU presentation. Startup measures three shading modes with full copies and repeats the fastest shading mode with partial copies. All four trials use the same 30 animation frames after two warm-up frames.
+
+When the pulsing background quantizes to the same RGB565 color, the fast target clears the previous artwork rows and presents the union of the previous and current artwork rows. A color change triggers a full clear and copy. On the TAB5, the startup benchmark went from 8.58 FPS at revision `a701828` to 10.84 FPS. Average render time went from 87.76 to 76.13 ms and presentation from 28.73 to 16.13 ms. Over 214 roughly one-second live windows the rate stayed between 10.32 and 11.46 FPS, with no DSI underruns reported over serial. The slowest measured frame took 108.76 ms. This presentation still writes into the active scanout buffer.
+
+Run the pixel regression after a PlatformIO build has populated the pinned dependency checkouts:
+
+```sh
+bash scripts/test_spectacle_frames.sh
+pio run -e tab5_spectacle_verify -t upload && pio device monitor -b 115200
+```
+
+The host test compares 600 frames against the original renderer and simulates partial clear and presentation. The verification firmware compares 30 frames in both staging and DSI scanout memory with a full software render. The build applies the small RAITH and KEHMRA patches from `patches/` to generated copies of the pinned files. See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the earlier experiments.
 
 Other targets remain available: `tab5` (original bounce), `tab5_transfer`, `tab5_spectacle` (6x6), `tab5_spectacle_aa3`, `tab5_spectacle_aa1`, `tab5_spectacle_o3`, `tab5_spectacle_flat`, `tab5_spectacle_profile`. Dependencies are pinned in CMakeLists.txt and scripts/deps.py. 
