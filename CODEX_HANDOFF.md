@@ -44,3 +44,6 @@ pio run -e tab5_spectacle_fast -t upload && pio device monitor -b 115200
 
 ## Follow-up — Codex minimum achieved
 The reported patched build achieved 10.84 FPS in the controlled benchmark and 10.32–11.46 FPS over 214 live windows without logged DSI underruns; 600 host frames and 30 DSI readback frames matched. Physical tearing was not assessed. The coverage and native row optimizations are now integrated upstream, not patched locally. The cleanup must be revalidated; the earlier numbers refer to the patched build. 20 FPS remains open.
+
+## Next iteration
+KEHMRA now uses a sparse bitmap of potentially changed coverage blocks and an exact opaque-destination blend specialization. The standalone arithmetic benchmark is tests/blend_bench.cpp in KEHMRA. Re-run the 600-frame reference test and TAB5 verification before accepting performance. Page flipping remains blocked pending access to the actual M5GFX 0.3.1 panel handle, driver-owned multiple buffers and a verified scanout-completion ownership protocol. No unsafe raw pointer swapping or second-core copy was added.
