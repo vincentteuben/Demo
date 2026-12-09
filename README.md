@@ -29,3 +29,5 @@ Uses the same animated shapes and gradients as desktop at 1280x720. The original
 `pio run -e tab5_spectacle_fast -t upload && pio device monitor -b 115200`
 
 Uses -O3, 3x3 sampling and cached gradient palette indices. Axis-aligned gradients use one-dimensional caches; other gradients use a 16-bit index per pixel in PSRAM. Allocation failure falls back to computed positions. Startup compares 30 identical animation frames with cache off/on (two warm-up frames excluded), then runs the live animation. The reported benchmark FPS excludes input polling and serial reporting. Other build targets retain their existing settings.
+
+The fast TAB5 target also compares synchronous and dual-core full-frame presentation over 30 identical frames, including final pipeline drain in elapsed time. The faster supported mode is selected for live animation. Parallel mode uses a second native staging buffer; each submitted buffer is owned by the presentation worker until completion. The live present timing measures submit/wait, not total copy time. This is not VSYNC page flipping.
