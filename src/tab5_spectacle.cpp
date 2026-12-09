@@ -24,11 +24,11 @@ void setup(){
     if(!display || !display->valid()){
         Serial.println("RAITH framebuffer unavailable");delete display;display=nullptr;return;
     }
-    frame=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,size_t(W)*H*2,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    frame=display->begin_native_frame();
     if(!frame){Serial.println("RGB565 frame allocation failed");return;}
-    show=new(std::nothrow) Spectacle(W,H);
+    show=new(std::nothrow) Spectacle(W,H,true);
     if(!show || !show->valid()){Serial.println("Spectacle allocation or SVG parsing failed");delete show;show=nullptr;return;}
-    Serial.println(display->rotation_active()?"PPA SRM registered":"PPA SRM unavailable");
+    Serial.println("Native portrait vector rendering; zero rotation blit");
     start=last=esp_timer_get_time();
     Serial.printf("Ready: %dx%d | free PSRAM %lu bytes\n",W,H,(unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
@@ -41,7 +41,7 @@ void loop(){
         Serial.println("KEHMRA render failed");delete show;show=nullptr;return;
     }
     int64_t b=esp_timer_get_time();
-    display->blit_rgb565(0,0,W,H,frame);
+    display->end_native_frame();
     int64_t c=esp_timer_get_time();
     if(display->present()!=ESP_OK){Serial.println("RAITH present failed");delay(100);return;}
     int64_t d=esp_timer_get_time();
@@ -52,7 +52,7 @@ void loop(){
             frames*1e6/double(d-last),render_us/1000.0/frames,blit_us/1000.0/frames,present_us/1000.0/frames);
         Serial.printf("  clear %.2f | vector %.2f | gradient %.2f | convert %.2f ms | SRM %s\n",
             totals.clear/1000.0/frames,totals.vector/1000.0/frames,totals.gradient/1000.0/frames,totals.convert/1000.0/frames,
-            display->rotation_active()?"available":"fallback");
+            "bypassed");
         totals={};frames=0;render_us=blit_us=present_us=0;last=d;
     }
     yield();

@@ -4,7 +4,7 @@ class Spectacle {
     struct Impl;
     Impl* impl;
 public:
-    Spectacle(int w,int h);
+    Spectacle(int w,int h,bool portrait=false);
     ~Spectacle();
     Spectacle(const Spectacle&)=delete;
     Spectacle& operator=(const Spectacle&)=delete;

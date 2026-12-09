@@ -112,6 +112,7 @@ bool path(const char* s,std::vector<Command>& out){
 // the actual RGB565 frame in SVG painting order.
 class Surface final:public Display {
     int w,h;
+    bool portrait;
     uint16_t* data=nullptr;
     const Gradient* gradient=nullptr;
     uint32_t solid=0;
@@ -121,12 +122,13 @@ class Surface final:public Display {
     }
     uint32_t shade(int x,int y)const{
         if(!gradient)return solid;
+        if(portrait){int px=x;x=y;y=w-1-px;}
         return gradient->lookup(gradient->radial?
             gradient->position((x-ox)*inv,(y-oy)*inv):
             gradient->ax*x+gradient->ay*y+gradient->bias);
     }
 public:
-    Surface(int w,int h):Display(w,h,PixelFormat::RGBA8888),w(w),h(h){}
+    Surface(int w,int h,bool portrait):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),portrait(portrait){}
     void begin(uint16_t* out,float scale,float x,float y){data=out;inv=1/scale;ox=x;oy=y;}
     void paint(const Gradient* g,uint32_t c){gradient=g;solid=c;}
     void set_pixel(int x,int y,uint32_t c)override{
@@ -152,7 +154,7 @@ public:
         if((c&255)!=255){for(int i=a;i<b;++i)set_pixel(i,y,c);return;}
         auto dst=data+size_t(y)*w+a;
         if(!gradient){std::fill(dst,dst+(b-a),pack(solid));return;}
-        if(!gradient->radial && gradient->ax==0){
+        if(!gradient->radial && (portrait?gradient->ay:gradient->ax)==0){
             std::fill(dst,dst+(b-a),pack(shade(a,y)));return;
         }
         for(int i=a;i<b;++i)*dst++=pack(shade(i,y));
@@ -161,11 +163,11 @@ public:
 };
 }
 struct Spectacle::Impl {
-    int w,h;Surface surface;Kehmra vector;
+    int w,h;bool portrait;Surface surface;Kehmra vector;
     std::vector<Shape> shapes;std::map<std::string,Gradient> gradients;
     bool ready=false;
     float scale,ox,oy;
-    Impl(int width,int height):w(width),h(height),surface(w,h),vector(surface){
+    Impl(int width,int height,bool rotate):w(width),h(height),portrait(rotate),surface(rotate?h:w,rotate?w:h,rotate),vector(surface){
         if(vector.status()!=KehmraStatus::ok)return;
         tinyxml2::XMLDocument doc;
 #ifdef DEMO_EMBEDDED
@@ -211,7 +213,8 @@ struct Spectacle::Impl {
         float dx=25*std::sin(y*.012f+t*.85f)+12*std::sin(x*.018f-y*.008f-t*.61f);
         float dy=20*std::sin(x*.011f-t*.76f)+13*std::sin(y*.016f+x*.005f+t*.53f);
         float breath=1+.025f*std::sin(t*.7f);
-        return {ox+(743+(x-743)*breath+dx)*scale,oy+(512+(y-512)*breath+dy)*scale};
+        Point q={ox+(743+(x-743)*breath+dx)*scale,oy+(512+(y-512)*breath+dy)*scale};
+        return portrait?Point{float(h)-q.y,q.x}:q;
     }
     void shape(const Shape& s,float t){
         vector.begin_path();
@@ -257,7 +260,7 @@ struct Spectacle::Impl {
         return true;
     }
 };
-Spectacle::Spectacle(int w,int h):impl(new Impl(w,h)){}
+Spectacle::Spectacle(int w,int h,bool portrait):impl(new Impl(w,h,portrait)){}
 Spectacle::~Spectacle(){delete impl;}
 bool Spectacle::valid()const{return impl->ready;}
 bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock){return valid()&&output&&impl->frame(float(seconds),output,timing,clock);}
