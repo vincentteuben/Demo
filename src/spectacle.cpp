@@ -106,53 +106,67 @@ bool path(const char* s,std::vector<Command>& out){
         if(op=='M')op='L';else if(op=='Z')op=0;
     }
 }
+// KEHMRA blends white coverage against a transparent virtual surface.
+// Each path is filled once per pixel by its scanline coverage rasterizer.
+// Return transparent for coverage reads; composite the emitted alpha onto
+// the actual RGB565 frame in SVG painting order.
 class Surface final:public Display {
     int w,h;
+    uint16_t* data=nullptr;
+    const Gradient* gradient=nullptr;
+    uint32_t solid=0;
+    float inv=1,ox=0,oy=0;
+    static uint16_t pack(uint32_t c){
+        return uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
+    }
+    uint32_t shade(int x,int y)const{
+        if(!gradient)return solid;
+        return gradient->lookup(gradient->radial?
+            gradient->position((x-ox)*inv,(y-oy)*inv):
+            gradient->ax*x+gradient->ay*y+gradient->bias);
+    }
 public:
-    uint32_t* data;
-    size_t count;
-    std::vector<int> left,right;
-    bool track;
-    int top,bottom;
-    Surface(int w,int h,bool track=false):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),data(nullptr),count(size_t(w)*h),left(h,w),right(h,0),track(track),top(h),bottom(0){
-#ifdef DEMO_EMBEDDED
-        data=static_cast<uint32_t*>(heap_caps_calloc(count,sizeof(uint32_t),MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-#else
-        data=static_cast<uint32_t*>(std::calloc(count,sizeof(uint32_t)));
-#endif
+    Surface(int w,int h):Display(w,h,PixelFormat::RGBA8888),w(w),h(h){}
+    void begin(uint16_t* out,float scale,float x,float y){data=out;inv=1/scale;ox=x;oy=y;}
+    void paint(const Gradient* g,uint32_t c){gradient=g;solid=c;}
+    void set_pixel(int x,int y,uint32_t c)override{
+        if(x<0||x>=w||y<0||y>=h)return;
+        unsigned a=c&255;if(!a)return;
+        auto& dst=data[size_t(y)*w+x];
+        uint32_t p=shade(x,y);
+        if(a==255){dst=pack(p);return;}
+        unsigned r=(dst>>11)&31,g=(dst>>5)&63,b=dst&31;
+        r=(r<<3)|(r>>2);g=(g<<2)|(g>>4);b=(b<<3)|(b>>2);
+        unsigned ia=255-a;
+        r=(((p>>24)*a+r*ia+127)/255);
+        g=((((p>>16)&255)*a+g*ia+127)/255);
+        b=((((p>>8)&255)*a+b*ia+127)/255);
+        dst=uint16_t((r>>3)<<11|(g>>2)<<5|(b>>3));
     }
-    ~Surface() override {std::free(data);}
-    bool valid()const{return data!=nullptr;}
-    void mark(int x,int y,int end){
-        if(!track)return;
-        left[y]=std::min(left[y],x);right[y]=std::max(right[y],end);
-        top=std::min(top,y);bottom=std::max(bottom,y+1);
-    }
-    void reset_mask(){
-        for(int y=top;y<bottom;++y){
-            if(left[y]<right[y])std::fill(data+size_t(y)*w+left[y],data+size_t(y)*w+right[y],0u);
-            left[y]=w;right[y]=0;
-        }
-        top=h;bottom=0;
-    }
-    void set_pixel(int x,int y,uint32_t c)override{if(x>=0&&x<w&&y>=0&&y<h){data[size_t(y)*w+x]=c;mark(x,y,x+1);}}
-    uint32_t get_pixel(int x,int y)const override{return x>=0&&x<w&&y>=0&&y<h?data[size_t(y)*w+x]:0;}
-    const void* pixels()const override{return nullptr;} // numeric access only
+    uint32_t get_pixel(int,int)const override{return 0;}
+    const void* pixels()const override{return nullptr;}
     void fill_span(int x,int y,int n,uint32_t c)override{
         if(y<0||y>=h||n<=0)return;
         int a=std::max(0,x),b=std::min(w,x+n);
-        if(a<b){std::fill(data+size_t(y)*w+a,data+size_t(y)*w+b,c);mark(a,y,b);}
+        if(a>=b)return;
+        if((c&255)!=255){for(int i=a;i<b;++i)set_pixel(i,y,c);return;}
+        auto dst=data+size_t(y)*w+a;
+        if(!gradient){std::fill(dst,dst+(b-a),pack(solid));return;}
+        if(!gradient->radial && gradient->ax==0){
+            std::fill(dst,dst+(b-a),pack(shade(a,y)));return;
+        }
+        for(int i=a;i<b;++i)*dst++=pack(shade(i,y));
     }
-    void clear(uint32_t c)override{std::fill(data,data+count,c);}
+    void clear(uint32_t c)override{std::fill(data,data+size_t(w)*h,pack(c));}
 };
 }
 struct Spectacle::Impl {
-    int w,h;Surface mask;Kehmra vector;Surface canvas;Rasta raster;
+    int w,h;Surface surface;Kehmra vector;
     std::vector<Shape> shapes;std::map<std::string,Gradient> gradients;
     bool ready=false;
     float scale,ox,oy;
-    Impl(int width,int height):w(width),h(height),mask(w,h,true),vector(mask),canvas(w,h),raster(canvas){
-        if(!mask.valid() || !canvas.valid() || vector.status()!=KehmraStatus::ok)return;
+    Impl(int width,int height):w(width),h(height),surface(w,h),vector(surface){
+        if(vector.status()!=KehmraStatus::ok)return;
         tinyxml2::XMLDocument doc;
 #ifdef DEMO_EMBEDDED
         if(doc.Parse(color_logo_svg,sizeof(color_logo_svg)-1)!=tinyxml2::XML_SUCCESS)return;
@@ -224,37 +238,21 @@ struct Spectacle::Impl {
         auto start=now();
         // Deep, slowly breathing background. Use original gradients on every shape.
         RGB bg=mix({5,5,16},{22,5,32},.5f+.5f*std::sin(t*.22f));
-        raster.clear(rgba(bg));
+        surface.begin(out,scale,ox,oy);
+        surface.clear(rgba(bg));
         result.clear+=now()-start;
         start=now();
         for(auto& entry:gradients)entry.second.update(t);
         result.gradient+=now()-start;
         for(auto& s:shapes){
-            start=now();mask.reset_mask();shape(s,t);
-            result.vector+=now()-start;
             start=now();
-            if(vector.status()!=KehmraStatus::ok)return false;
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
-            const uint32_t solid=rgba(fade(s.solid,t));
-            for(int y=mask.top;y<mask.bottom;++y)for(int x=mask.left[y];x<mask.right[y];++x){
-                size_t i=size_t(y)*w+x;
-                unsigned alpha=mask.data[i]&255;if(!alpha)continue;
-                uint32_t packed=g?g->lookup(g->radial?g->position((x-ox)/scale,(y-oy)/scale):g->ax*x+g->ay*y+g->bias):solid;
-                if(alpha==255){canvas.data[i]=packed;continue;}
-                RGB c={float(packed>>24),float((packed>>16)&255),float((packed>>8)&255)};
-                {
-                    uint32_t d=canvas.data[i];RGB base={float(d>>24),float((d>>16)&255),float((d>>8)&255)};
-                    c=mix(base,c,alpha/255.f);
-                }
-                canvas.data[i]=rgba(c);
-            }
-            result.gradient+=now()-start;
+            surface.paint(g,rgba(fade(s.solid,t)));
+            shape(s,t);
+            if(vector.status()!=KehmraStatus::ok)return false;
+            result.vector+=now()-start; // includes direct gradient shading
         }
-        start=now();
-        for(size_t i=0;i<canvas.count;++i){
-            uint32_t c=canvas.data[i];out[i]=uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
-        }
-        result.convert=now()-start;
+        result.convert=0;
         if(timing)*timing=result;
         return true;
     }
