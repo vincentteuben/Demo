@@ -41,7 +41,7 @@ static void direct(){
     auto panel=static_cast<lgfx::Panel_DSI*>(M5.Display.panel());
     const auto& cfg=panel->config_detail();
     const auto pc=panel->config();
-    const auto depth=panel->getColorDepth();
+    const auto depth=M5.Display.getColorDepth();
     Serial.printf("DSI buffer=%p length=%lu physical=%ux%u depth=%u offset_rotation=%u\n",cfg.buffer,(unsigned long)cfg.buffer_length,(unsigned)pc.panel_width,(unsigned)pc.panel_height,(unsigned)depth,(unsigned)pc.offset_rotation);
     // Panel_DSI::init obtains a full DPI framebuffer and constructs rows
     // using the physical width and write depth. RGB565 rows here are aligned.
