@@ -41,3 +41,6 @@ Stable live peak 8.88 FPS on that run; previous 8.90 FPS. Best live frame budget
 git pull
 pio run -e tab5_spectacle_fast -t upload && pio device monitor -b 115200
 ```
+
+## Follow-up — Codex minimum achieved
+The reported patched build achieved 10.84 FPS in the controlled benchmark and 10.32–11.46 FPS over 214 live windows without logged DSI underruns; 600 host frames and 30 DSI readback frames matched. Physical tearing was not assessed. The coverage and native row optimizations are now integrated upstream, not patched locally. The cleanup must be revalidated; the earlier numbers refer to the patched build. 20 FPS remains open.

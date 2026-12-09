@@ -29,6 +29,6 @@ bash scripts/test_spectacle_frames.sh
 pio run -e tab5_spectacle_verify -t upload && pio device monitor -b 115200
 ```
 
-The host test compares 600 frames against the original renderer and simulates partial clear and presentation. The verification firmware compares 30 frames in both staging and DSI scanout memory with a full software render. The build applies the small RAITH and KEHMRA patches from `patches/` to generated copies of the pinned files. See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the earlier experiments.
+The host test compares 600 frames against the original renderer and simulates partial clear and presentation. The verification firmware compares 30 frames in both staging and DSI scanout memory with a full software render. The former local patches are now integrated upstream in RAITH and KEHMRA. Both PlatformIO and CMake use pinned upstream commits directly. The host regression explicitly compiles the original KEHMRA revision for its reference engine, not the optimized dependency. See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the earlier experiments.
 
 Other targets remain available: `tab5` (original bounce), `tab5_transfer`, `tab5_spectacle` (6x6), `tab5_spectacle_aa3`, `tab5_spectacle_aa1`, `tab5_spectacle_o3`, `tab5_spectacle_flat`, `tab5_spectacle_profile`. Dependencies are pinned in CMakeLists.txt and scripts/deps.py. 
