@@ -7,7 +7,7 @@ deps = [
     ("raith", "vincentteuben/raith", "ba34a2188941edbbc787f67b5f2eb1c877ac7deb"),
     ("contracts", "vincentteuben/PocketOS-Contracts", "b84042492a00d497d0939b10d534b3abf23e6bcb"),
     ("rasta", "vincentteuben/rasta", "c614e76c3ce530ec45152298b553bc685d46770a"),
-    ("kehmra", "vincentteuben/kehmra", "51a0432d4898bc77424def5e6a0b6752b289dda0"),
+    ("kehmra", "vincentteuben/kehmra", "1930c98814d23299bdccf5d8e73a69babee9b294"),
     ("tinyxml2", "leethomason/tinyxml2", "10.0.0"),
 ]
 for name, repo, revision in deps:

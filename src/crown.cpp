@@ -126,7 +126,10 @@ struct Crown::Impl {
         auto centered=[&](const char* label,int y,int scale,uint32_t color){
             text.text((w-text.text_width(label,font_system,scale))/2,y,label,color,font_system,scale);
         };
-        centered("KEHMRA",oy+side+unit,unit,0x000000ffu);
+        Kehmra lettering(captions);
+        const float size=float(unit*10);
+        if(lettering.text((w-Kehmra::text_width("KEHMRA",size))*.5f,
+                          oy+side+unit*9,"KEHMRA",size)!=KehmraStatus::ok)return false;
         centered("Vector graphics / RASTA text / RAITH display",
                  oy+side+unit*11,std::max(1,unit/2),0x555555ffu);
         return true;
