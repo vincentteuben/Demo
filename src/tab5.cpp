@@ -65,8 +65,6 @@ void loop(){
         M5.Display.endWrite();
     }
     profiler.end(Profiler::Transfer);
-    delay(1);
-    profiler.end(Profiler::Delay);
     profiler.finish();
     if(direct && uint32_t(now-last_stats)>=1000){
         last_stats=now;
