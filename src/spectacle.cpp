@@ -87,14 +87,29 @@ class Surface final:public Display {
     int w,h;
 public:
     std::vector<uint32_t> data;
-    Surface(int w,int h):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),data(size_t(w)*h){}
-    void set_pixel(int x,int y,uint32_t c)override{if(x>=0&&x<w&&y>=0&&y<h)data[size_t(y)*w+x]=c;}
+    std::vector<int> left,right;
+    bool track;
+    int top,bottom;
+    Surface(int w,int h,bool track=false):Display(w,h,PixelFormat::RGBA8888),w(w),h(h),data(size_t(w)*h),left(h,w),right(h,0),track(track),top(h),bottom(0){}
+    void mark(int x,int y,int end){
+        if(!track)return;
+        left[y]=std::min(left[y],x);right[y]=std::max(right[y],end);
+        top=std::min(top,y);bottom=std::max(bottom,y+1);
+    }
+    void reset_mask(){
+        for(int y=top;y<bottom;++y){
+            if(left[y]<right[y])std::fill(data.begin()+size_t(y)*w+left[y],data.begin()+size_t(y)*w+right[y],0u);
+            left[y]=w;right[y]=0;
+        }
+        top=h;bottom=0;
+    }
+    void set_pixel(int x,int y,uint32_t c)override{if(x>=0&&x<w&&y>=0&&y<h){data[size_t(y)*w+x]=c;mark(x,y,x+1);}}
     uint32_t get_pixel(int x,int y)const override{return x>=0&&x<w&&y>=0&&y<h?data[size_t(y)*w+x]:0;}
     const void* pixels()const override{return nullptr;} // numeric access only
     void fill_span(int x,int y,int n,uint32_t c)override{
         if(y<0||y>=h||n<=0)return;
         int a=std::max(0,x),b=std::min(w,x+n);
-        if(a<b)std::fill(data.begin()+size_t(y)*w+a,data.begin()+size_t(y)*w+b,c);
+        if(a<b){std::fill(data.begin()+size_t(y)*w+a,data.begin()+size_t(y)*w+b,c);mark(a,y,b);}
     }
     void clear(uint32_t c)override{std::fill(data.begin(),data.end(),c);}
 };
@@ -104,7 +119,7 @@ struct Spectacle::Impl {
     std::vector<Shape> shapes;std::map<std::string,Gradient> gradients;
     bool ready=false;
     float scale,ox,oy;
-    Impl(int width,int height):w(width),h(height),mask(w,h),vector(mask),canvas(w,h),raster(canvas){
+    Impl(int width,int height):w(width),h(height),mask(w,h,true),vector(mask),canvas(w,h),raster(canvas){
         tinyxml2::XMLDocument doc;
         if(doc.LoadFile(COLOR_LOGO_PATH)!=tinyxml2::XML_SUCCESS)return;
         auto root=doc.RootElement();if(!root)return;
@@ -170,13 +185,13 @@ struct Spectacle::Impl {
         RGB bg=mix({5,5,16},{22,5,32},.5f+.5f*std::sin(t*.22f));
         raster.clear(rgba(bg));
         for(auto& s:shapes){
-            mask.clear(0);shape(s,t);
+            mask.reset_mask();shape(s,t);
             if(vector.status()!=KehmraStatus::ok)return false;
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
             // Fade gradient stops once per frame, rather than calculating hue per pixel.
             Gradient animated;if(g){animated=*g;for(auto& stop:animated.stops)stop.c=fade(stop.c,t);g=&animated;}
             RGB solid=fade(s.solid,t);
-            for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+            for(int y=mask.top;y<mask.bottom;++y)for(int x=mask.left[y];x<mask.right[y];++x){
                 size_t i=size_t(y)*w+x;
                 unsigned alpha=mask.data[i]&255;if(!alpha)continue;
                 RGB c=g?g->sample((x-ox)/scale,(y-oy)/scale):solid;
