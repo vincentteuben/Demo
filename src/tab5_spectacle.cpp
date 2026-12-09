@@ -43,8 +43,9 @@ void setup(){
 #endif
 #ifdef SPECTACLE_AUTO_BENCH
     // Identical 30 frames in both modes. Keep display work in both tests.
-    for(int mode=0;mode<2;++mode){
+    for(int mode=0;mode<3;++mode){
         show->enable_position_cache(mode!=0);
+        show->enable_fast565(mode==2);
         uint64_t render=0,present=0;
         for(int i=0;i<32;++i){
             M5.update();
@@ -62,10 +63,11 @@ void setup(){
             if(i>=2){render+=b-a;present+=c-b;}
             yield();
         }
-        Serial.printf("BENCH AA3 O3 cache=%s | %.2f FPS | render %.2f ms | present %.2f ms\\n",
-            mode?"ON":"OFF",30e6/double(render+present),render/30000.0,present/30000.0);
+        Serial.printf("BENCH AA3 O3 mode=%s | %.2f FPS | render %.2f ms | present %.2f ms\n",
+            mode==0?"uncached":mode==1?"cached RGBA":"cached RGB565",30e6/double(render+present),render/30000.0,present/30000.0);
     }
     show->enable_position_cache(true);
+    show->enable_fast565(true);
     Serial.println("Benchmark complete; live animation with position cache");
 #endif
     start=last=esp_timer_get_time();

@@ -10,6 +10,7 @@ public:
     Spectacle& operator=(const Spectacle&)=delete;
     bool valid() const;
     void enable_position_cache(bool enabled);
+    void enable_fast565(bool enabled);
     struct Timing { uint64_t clear=0, vector=0, gradient=0, convert=0, geometry=0, raster=0, spans=0; };
     using Clock = uint64_t (*)();
     using Clear = bool (*)(uint16_t);

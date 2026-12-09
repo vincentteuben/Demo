@@ -40,6 +40,7 @@ RGB fade(RGB c,float t){
            l+(c.b-l)*co+(c.r-c.g)*k};
     return mix(c,h,.65f+.25f*std::sin(t*.19f));
 }
+static uint16_t rgb565_pack(uint32_t c){return uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));}
 struct Stop {float offset;RGB c;};
 struct Gradient {
     bool radial=false;
@@ -47,6 +48,7 @@ struct Gradient {
     std::vector<Stop> stops;
     static constexpr int LUT=1024;
     std::vector<uint32_t> palette;
+    std::vector<uint16_t> palette565;
     std::unique_ptr<uint16_t,decltype(&std::free)> positions{nullptr,&std::free};
     int cache_w=0,cache_axis=0; // 1: column, 2: row, 3: full surface
     static unsigned index(float t){return unsigned(std::clamp(t,0.f,1.f)*LUT+.5f);}
@@ -60,8 +62,9 @@ struct Gradient {
     void update(float time){
         Gradient g;g.stops=stops;
         palette.resize(LUT+1);
+        palette565.resize(LUT+1);
         for(auto& stop:g.stops)stop.c=fade(stop.c,time);
-        for(int i=0;i<=LUT;++i)palette[i]=rgba(g.sample(float(i)/LUT));
+        for(int i=0;i<=LUT;++i){palette[i]=rgba(g.sample(float(i)/LUT));palette565[i]=rgb565_pack(palette[i]);}
     }
     uint32_t lookup(float t)const{return palette[index(t)];}
     float screen_position(int x,int y,float inv,float ox,float oy)const{
@@ -149,6 +152,7 @@ class Surface final:public Display {
     uint32_t solid=0;
     float inv=1,ox=0,oy=0;
     bool use_cache=true;
+    bool fast565=true;
     Spectacle::Clock clock=nullptr;
     uint64_t span_us=0;
     static uint16_t pack(uint32_t c){
@@ -167,6 +171,7 @@ public:
     void begin(uint16_t* out,float scale,float x,float y){data=out;inv=1/scale;ox=x;oy=y;}
     void paint(const Gradient* g,uint32_t c){gradient=g;solid=c;}
     void enable_cache(bool enabled){use_cache=enabled;}
+    void enable_fast565(bool enabled){fast565=enabled;}
     void profile(Spectacle::Clock c){clock=c;span_us=0;}
     uint64_t span_time()const{return span_us;}
     void set_pixel(int x,int y,uint32_t c)override{
@@ -195,6 +200,13 @@ public:
         if(!gradient){std::fill(dst,dst+(b-a),pack(solid));return;}
         if(!gradient->radial && (portrait?gradient->ay:gradient->ax)==0){
             std::fill(dst,dst+(b-a),pack(shade(a,y)));return;
+        }
+        if(fast565 && use_cache && gradient->positions){
+            const auto* colors=gradient->palette565.data();
+            if(gradient->cache_axis==2){std::fill(dst,dst+(b-a),colors[gradient->positions.get()[y]]);return;}
+            const auto* indices=gradient->positions.get()+(gradient->cache_axis==1?0:size_t(y)*gradient->cache_w)+a;
+            for(int i=a;i<b;++i)*dst++=colors[*indices++];
+            return;
         }
         for(int i=a;i<b;++i)*dst++=pack(shade(i,y));
     }
@@ -326,4 +338,5 @@ Spectacle::Spectacle(int w,int h,bool portrait):impl(new Impl(w,h,portrait)){}
 Spectacle::~Spectacle(){delete impl;}
 bool Spectacle::valid()const{return impl->ready;}
 void Spectacle::enable_position_cache(bool enabled){impl->surface.enable_cache(enabled);}
+void Spectacle::enable_fast565(bool enabled){impl->surface.enable_fast565(enabled);}
 bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock,Clear clear){return valid()&&output&&impl->frame(float(seconds),output,timing,clock,clear);}
