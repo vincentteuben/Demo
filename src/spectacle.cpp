@@ -199,12 +199,18 @@ struct Spectacle::Impl {
         KehmraPaint paint;paint.fill=0xffffffff;paint.rule=s.evenodd?FillRule::evenodd:FillRule::nonzero;
         vector.draw_path(paint);
     }
-    bool frame(float t,uint16_t* out){
+    bool frame(float t,uint16_t* out,Spectacle::Timing* timing,Spectacle::Clock clock){
+        Spectacle::Timing result{};
+        auto now=[&](){return clock?clock():uint64_t(0);};
+        auto start=now();
         // Deep, slowly breathing background. Use original gradients on every shape.
         RGB bg=mix({5,5,16},{22,5,32},.5f+.5f*std::sin(t*.22f));
         raster.clear(rgba(bg));
+        result.clear+=now()-start;
         for(auto& s:shapes){
-            mask.reset_mask();shape(s,t);
+            start=now();mask.reset_mask();shape(s,t);
+            result.vector+=now()-start;
+            start=now();
             if(vector.status()!=KehmraStatus::ok)return false;
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
             // Fade gradient stops once per frame, rather than calculating hue per pixel.
@@ -220,14 +226,18 @@ struct Spectacle::Impl {
                 }
                 canvas.data[i]=rgba(c);
             }
+            result.gradient+=now()-start;
         }
+        start=now();
         for(size_t i=0;i<canvas.count;++i){
             uint32_t c=canvas.data[i];out[i]=uint16_t(((c>>16)&0xf800)|((c>>13)&0x07e0)|((c>>11)&0x001f));
         }
+        result.convert=now()-start;
+        if(timing)*timing=result;
         return true;
     }
 };
 Spectacle::Spectacle(int w,int h):impl(new Impl(w,h)){}
 Spectacle::~Spectacle(){delete impl;}
 bool Spectacle::valid()const{return impl->ready;}
-bool Spectacle::frame(double seconds,uint16_t* output){return valid()&&output&&impl->frame(float(seconds),output);}
+bool Spectacle::frame(double seconds,uint16_t* output,Timing* timing,Clock clock){return valid()&&output&&impl->frame(float(seconds),output,timing,clock);}
