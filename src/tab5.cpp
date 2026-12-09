@@ -12,6 +12,7 @@ static uint64_t clock_us(){return uint64_t(esp_timer_get_time());}
 static void report(const char* s){Serial.print(s);}
 static Profiler profiler(clock_us,report);
 static bool ppa_was_active=false;
+static uint32_t last_stats=0;
 void setup(){
     M5.begin(M5.config());
     Serial.begin(115200);
@@ -33,7 +34,7 @@ void setup(){
         M5.Display.setSwapBytes(true);
         Serial.println("RAITH fallback: pushImage");
     } else {
-        Serial.println("RAITH direct DSI framebuffer");
+        Serial.println("RAITH staged DSI framebuffer / incremental tiles");
         Serial.println(direct->ppa_active()?"PPA fill enabled":"PPA unavailable: CPU fill");
     }
     ppa_was_active=direct && direct->ppa_active();
@@ -67,4 +68,8 @@ void loop(){
     delay(1);
     profiler.end(Profiler::Delay);
     profiler.finish();
+    if(direct && uint32_t(now-last_stats)>=1000){
+        last_stats=now;
+        Serial.printf("Dirty tiles: %u | copied: %lu / 1843200 bytes\n",direct->presented_tiles(),(unsigned long)direct->presented_bytes());
+    }
 }

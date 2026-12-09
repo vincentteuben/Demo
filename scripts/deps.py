@@ -4,7 +4,7 @@ import subprocess
 root = Path(env.subst("$PROJECT_DIR")) / ".pio" / "demo-deps"
 root.mkdir(parents=True, exist_ok=True)
 deps = [
-    ("raith", "vincentteuben/raith", "7ff2f79856d1e5a51fa2d2af62c78a1777d77915"),
+    ("raith", "vincentteuben/raith", "6f188bf7f9bc8332e1431b36270d5c905161c2b1"),
     ("contracts", "vincentteuben/PocketOS-Contracts", "b84042492a00d497d0939b10d534b3abf23e6bcb"),
     ("rasta", "vincentteuben/rasta", "c614e76c3ce530ec45152298b553bc685d46770a"),
     ("kehmra", "vincentteuben/kehmra", "7e12c1f9aaf0df1a28f8ccbe1fa06145ee114e5d"),
