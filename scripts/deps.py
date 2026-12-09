@@ -4,10 +4,10 @@ import subprocess
 root = Path(env.subst("$PROJECT_DIR")) / ".pio" / "demo-deps"
 root.mkdir(parents=True, exist_ok=True)
 deps = [
-    ("raith", "vincentteuben/raith", "8c4c619b1b9e93c46f9c6832fe16888066da5e03"),
+    ("raith", "vincentteuben/raith", "aab7c2ee466dc976f8312c90f83edaf585f23c09"),
     ("contracts", "vincentteuben/PocketOS-Contracts", "b84042492a00d497d0939b10d534b3abf23e6bcb"),
     ("rasta", "vincentteuben/rasta", "c614e76c3ce530ec45152298b553bc685d46770a"),
-    ("kehmra", "vincentteuben/kehmra", "7e12c1f9aaf0df1a28f8ccbe1fa06145ee114e5d"),
+    ("kehmra", "vincentteuben/kehmra", "d07d822e785edba4ca03d63be201cbe07eafd5ce"),
     ("tinyxml2", "leethomason/tinyxml2", "10.0.0"),
 ]
 for name, repo, revision in deps:

@@ -4,6 +4,9 @@
 #include <esp_timer.h>
 #include <esp_heap_caps.h>
 #include <new>
+#ifndef KEHMRA_AA_GRID
+#define KEHMRA_AA_GRID 6
+#endif
 
 static constexpr int W=1280,H=720;
 static Tab5Framebuffer* display=nullptr;
@@ -29,7 +32,15 @@ void setup(){
     if(!frame){Serial.println("RGB565 frame allocation failed");return;}
     show=new(std::nothrow) Spectacle(W,H,true);
     if(!show || !show->valid()){Serial.println("Spectacle allocation or SVG parsing failed");delete show;show=nullptr;return;}
-    Serial.println("Native portrait vector rendering; zero rotation blit");
+    Serial.printf("Native portrait rendering | AA %dx%d\n",KEHMRA_AA_GRID,KEHMRA_AA_GRID);
+#ifdef SPECTACLE_FLAT
+    Serial.println("Benchmark: flat colors");
+#else
+    Serial.println("Benchmark: animated gradients");
+#endif
+#ifdef SPECTACLE_SPAN_PROFILE
+    Serial.println("Span profiling enabled");
+#endif
     start=last=esp_timer_get_time();
     Serial.printf("Ready: %dx%d | free PSRAM %lu bytes\n",W,H,(unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
@@ -55,7 +66,7 @@ void loop(){
         Serial.printf("  clear %.2f | vector %.2f | gradient %.2f | convert %.2f ms | SRM %s\n",
             totals.clear/1000.0/frames,totals.vector/1000.0/frames,totals.gradient/1000.0/frames,totals.convert/1000.0/frames,
             "bypassed");
-        Serial.printf("  geometry %.2f | raster+shade %.2f | opaque spans %.2f (subset) ms | clear %s | present %s\n",
+        Serial.printf("  geometry %.2f | raster+shade %.2f | opaque spans %.2f (0 if disabled) ms | clear %s | present %s\n",
             totals.geometry/1000.0/frames,totals.raster/1000.0/frames,totals.spans/1000.0/frames,
             display->ppa_active()?"PPA":"CPU",display->last_present_dma()?"AXI GDMA":"CPU memcpy");
         totals={};frames=0;render_us=blit_us=present_us=0;last=d;

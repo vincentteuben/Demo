@@ -254,15 +254,25 @@ struct Spectacle::Impl {
         uint32_t packed=rgba(bg);
         uint16_t rgb565=uint16_t(((packed>>16)&0xf800)|((packed>>13)&0x07e0)|((packed>>11)&0x001f));
         if(!clear || !clear(rgb565))surface.clear(packed);
+#ifdef SPECTACLE_SPAN_PROFILE
         surface.profile(clock);
+#else
+        surface.profile(nullptr);
+#endif
         result.clear+=now()-start;
         start=now();
+#ifndef SPECTACLE_FLAT
         for(auto& entry:gradients)entry.second.update(t);
+#endif
         result.gradient+=now()-start;
         for(auto& s:shapes){
             start=now();
             const Gradient* g=s.gradient.empty()?nullptr:&gradients.at(s.gradient);
+#ifdef SPECTACLE_FLAT
+            surface.paint(nullptr,rgba(fade(g?g->sample(.5f):s.solid,t)));
+#else
             surface.paint(g,rgba(fade(s.solid,t)));
+#endif
             shape(s,t,result,clock);
             if(vector.status()!=KehmraStatus::ok)return false;
             result.vector+=now()-start; // includes direct gradient shading
