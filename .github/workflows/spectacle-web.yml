@@ -1,0 +1,38 @@
+name: Organic Spectacle WebAssembly
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: spectacle-web-main
+  cancel-in-progress: true
+jobs:
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Emscripten
+        run: |
+          git clone --depth 1 --branch 3.1.64 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 3.1.64
+          "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.64
+      - name: Build and verify
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          bash web/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spectacle-wasm
+          path: |
+            build-web/spectacle.wasm
+            build-web/spectacle.html
+            build-web/manifest.json
+      - name: Publish tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view spectacle-web >/dev/null 2>&1 || gh release create spectacle-web --target "$GITHUB_SHA" --title "Organic Spectacle WebAssembly" --prerelease --notes "Original C++ Demo using pinned RAITH, RASTA and KEHMRA."
+          gh release upload spectacle-web build-web/spectacle.wasm build-web/spectacle.html build-web/manifest.json --clobber
+          gh release edit spectacle-web --notes "Built and tested from $GITHUB_SHA. Canvas is only the RGB565 presenter."

@@ -40,3 +40,7 @@ The host test compares 600 frames against the original renderer and simulates pa
 Other targets remain available: `tab5` (original bounce), `tab5_transfer`, `tab5_spectacle` (6x6), `tab5_spectacle_aa3`, `tab5_spectacle_aa1`, `tab5_spectacle_o3`, `tab5_spectacle_flat`, `tab5_spectacle_profile`. Dependencies are pinned in CMakeLists.txt and scripts/deps.py. 
 
 The crown title uses KEHMRA's scalable Roboto vector text API; the subtitle demonstrates RASTA's original bitmap font.
+
+## WebAssembly / iPad
+
+Run `bash web/build.sh` with Emscripten 3.1.64 activated. The build reuses the original Spectacle C++ implementation and pinned RAITH, RASTA and KEHMRA libraries; no upstream changes or GPU-driver replacement. The 1280×720 RGB565 RAITH framebuffer is the only source of displayed pixels. Canvas performs presentation only. This is a separate statically linked Demo application, not an extension of the installed ATUM RAITH Micro ABI. CI checks deterministic animated frames before publishing the WASM and self-contained HTML to the [spectacle-web release](https://github.com/vincentteuben/Demo/releases/tag/spectacle-web).

@@ -2,6 +2,8 @@
 #ifdef DEMO_EMBEDDED
 #define Display RastaDisplay
 #include <esp_heap_caps.h>
+#endif
+#if defined(DEMO_EMBEDDED) || defined(DEMO_WEB)
 #include "color_logo_svg.h"
 #endif
 #include "rasta.h"
@@ -262,7 +264,7 @@ struct Spectacle::Impl {
     Impl(int width,int height,bool rotate):w(width),h(height),portrait(rotate),surface(rotate?h:w,rotate?w:h,rotate),vector(surface){
         if(vector.status()!=KehmraStatus::ok)return;
         tinyxml2::XMLDocument doc;
-#ifdef DEMO_EMBEDDED
+#if defined(DEMO_EMBEDDED) || defined(DEMO_WEB)
         if(doc.Parse(color_logo_svg,sizeof(color_logo_svg)-1)!=tinyxml2::XML_SUCCESS)return;
 #else
         if(doc.LoadFile(COLOR_LOGO_PATH)!=tinyxml2::XML_SUCCESS)return;

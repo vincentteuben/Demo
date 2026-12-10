@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import vm from "node:vm";
+const runtime=await readFile(new URL("runtime.js",import.meta.url),"utf8");
+const boot=vm.runInThisContext(runtime+"\nbootSpectacle");
+const bytes=await readFile(process.argv[2]);
+const e=await boot(bytes);
+const frame=t=>{
+ assert.equal(e.demo_frame(t),0);
+ const b=Buffer.from(new Uint8Array(e.memory.buffer,e.demo_pixels(),1280*720*2));
+ assert.equal(b.length,1843200);
+ const bg=b.readUInt16BE(0);let colored=0;
+ for(let i=0;i<b.length;i+=2)if(b.readUInt16BE(i)!==bg)colored++;
+ assert.ok(colored>30000&&colored<700000,"Expected visible original artwork");
+ return createHash("sha256").update(b).digest("hex");
+};
+const a=frame(0),b=frame(2),c=frame(5);
+assert.notEqual(a,b);assert.notEqual(b,c);assert.equal(frame(0),a);
+assert.notEqual(e.demo_frame(-1),0);
+console.log("RAITH framebuffer deterministic motion PASS",a,b,c,bytes.length+" WASM bytes");
