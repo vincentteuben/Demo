@@ -42,6 +42,11 @@ async function atumSpectacle(storage,burner,raithImage,manifest,installApp){
         await verify(installApp,manifest.app_bytes,manifest.app_sha256,"Application");
         if(!store.install(RAITH_ADDRESS,raithImage)||!store.install(APP_ADDRESS,installApp))throw Error("Installation failed");
     }
+    return bootStoredSpectacle(store,burner,manifest);
+}
+async function bootStoredSpectacle(store,burner,manifest){
+    await verify(burner,manifest.burner_bytes,manifest.burner_sha256,"ATUM");
+    if(!store.capacity()||RAITH_ADDRESS+manifest.raith_bytes>APP_ADDRESS||APP_ADDRESS+manifest.app_bytes>store.capacity())throw Error("Invalid persistent address space");
     function read(address,size){
         const bytes=new Uint8Array(size);
         for(let i=0;i<size;i++){const value=store.read(address+i);if(value<0)throw Error("Persistent read failed");bytes[i]=value}

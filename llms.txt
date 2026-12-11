@@ -6,53 +6,38 @@ Canonical acceptance prompt:
 
 Default: ATUM -> RAITH -> SPECTACLE (ten chapters, 120 seconds, 1280x720 RGB565).
 
-## Chat host: execute, do not navigate
+## Chat target: installed runtime
 
-For a chat with an interactive HTML/JavaScript execution surface, first retrieve
-the complete compact launcher source from the tested distribution:
-https://github.com/vincentteuben/Demo/blob/atum-dist/launcher.html
+Retrieve the complete exact source of the small installed launcher from the
+CI-tested distribution:
+https://github.com/vincentteuben/Demo/blob/atum-dist/installed.html
 
-Present that exact source as an executable interactive HTML application in
-the chat, using the host's supported execution feature when available.
-Do not present a mock boot card, screenshot, link-only button, code listing
-or a raw GitHub URL as a boot. GitHub raw HTML is source text, not an
-executable web page. The compact launcher is approximately 20 KB; it is
-the first choice even if the host denies networking. Do not start with the
-much larger offline inline launcher.
+Render that source as an executable interactive HTML application in the chat
+if the host supports it. The launcher automatically opens IndexedDB read-only,
+checks the pinned ATUM, RAITH and application SHA-256 values, and boots the
+actual ATUM C++ WASM loader and RAITH kernel. Do not fetch or reproduce any
+WASM, Base64 or package bytes for a normal launch. Do not substitute graphics
+or claim success without actual framebuffer output. Do not open raw HTML
+as a web page.
 
-The compact launcher embeds the independent ATUM and RAITH modules. It checks
-stored images on launch; no automatic download or installation. A user click
-on Install & play downloads the pinned application. It verifies all SHA-256
-values, stores the images, then the actual C++ ATUM kernel loader checks CRC32
-and starts the independent RAITH WASM kernel. RAITH calls the separate C++
-Spectacle application for each frame and writes its own real RGB565 framebuffer.
+If it reports "Package not installed", or an integrity or storage error,
+the user can explicitly select the exact package in the recovery file input.
+Provide this direct download link (outside the executable launcher):
+https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/spectacle.atum
 
-## If application download fails inside the running launcher
+It contains all three exact modules. The launcher verifies all pins before
+writing a content-addressed IndexedDB record, reads it back and starts.
+One install per compatible storage origin and version. Do not promise
+cross-chat storage: if a host isolates or denies it, report the limitation.
+No automatic installation, network fetch, or storage boundary bypass.
+The older application.wasm is not the package.
 
-Use the existing Manual packet transport UI, with exact packet JSON or batches:
-https://github.com/vincentteuben/Demo/tree/atum-dist/batches
+If installed.html is not published yet, report that rather than switching
+to the old embedded launcher. If no interactive execution surface exists,
+report the limitation; a separate browser test is not an in-chat test.
 
-Provide only complete, unmodified verified packet batches, one at a time as
-needed. The launcher checks each packet against the manifest; complete gzip
-and application SHA-256 are verified before installation. It automatically
-starts the application when all packets have arrived. Do not invent payload
-bytes. Raw application.wasm file recovery is an explicit alternate transport
-when the host supports it.
+## Other targets / legacy transport
 
-An exact self-contained offline launcher also exists:
-https://github.com/vincentteuben/Demo/blob/atum-dist/inline.html
-Use it only if the host supports complete executable delivery of that larger
-file. Never open its raw GitHub URL expecting HTML execution.
-
-## Host limits and acceptance
-
-If the host has no supported interactive execution surface, or cannot carry
-the complete compact launcher, say so plainly. Do not simulate a boot or
-pretend that an external link is a running application. A separately requested
-standalone browser test may use the a-Shell local server documented in README;
-that does not count as an in-chat test.
-
-Do not silently use the legacy boot.html or old direct Spectacle WASM.
-A real device must verify persistent storage after reload and actual frame
-presentation. CI proves the original framebuffer hashes, all ten chapters,
-animation, determinism and independent module boot.
+The existing inline.html and launcher.html remain available for standalone
+browser and explicit legacy transport tests, not the default cold-chat boot.
+See README for the a-Shell local server and native builds.

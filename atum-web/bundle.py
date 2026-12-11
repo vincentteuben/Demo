@@ -42,3 +42,22 @@ for name,data in [('application.wasm',app),('burner.wasm',burner),('raith.img',r
     (dist/name).write_bytes(data)
 (dist/'README.md').write_text('# ATUM / RAITH / SPECTACLE distribution\n\nGenerated after the independent-kernel and all-ten-chapter pixel tests pass. Use launcher.html for explicit install or packet transport; inline.html contains the complete compressed application. No network request or install on normal read-only boot. See manifest.json.\n')
 print('App',len(app),'bytes; gzip',len(zipped),'bytes;',len(items),'packets')
+
+# The installed launcher contains code and small integrity pins only.
+# No binary literals, network requests or automatic writes.
+package=b'ATUMPKG1'+burner+raith+app
+(dist/'spectacle.atum').write_bytes(package)
+pin={k:manifest[k] for k in ('burner_bytes','burner_sha256','raith_bytes','raith_sha256','app_bytes','app_sha256')}
+pin['package_bytes']=len(package)
+pin['package_sha256']=sha(package)
+(dist/'installed-manifest.json').write_text(json.dumps(pin,indent=2)+'\n')
+installed=pathlib.Path('atum-web/installed.html').read_text()
+# Reuse the exact ATUM execution bridge and common Spectacle boot code.
+bridge=atum[atum.index('function atumBootloader('):]
+core=runtime[:runtime.index('async function atumSpectacle(')]+runtime[runtime.index('async function bootStoredSpectacle('):runtime.index('async function ungzip(')]
+installed=installed.replace('__ATUM_BOOT__',bridge).replace('__CORE__',core).replace('__STORAGE__',pathlib.Path('atum-web/installed.js').read_text()).replace('__PIN__',json.dumps(pin,separators=(',',':')))
+assert '__ATUM_BOOT__' not in installed and '__PIN__' not in installed
+(dist/'installed.html').write_text(installed,encoding='utf-8')
+with (dist/'README.md').open('a') as readme:
+    readme.write('\nChat target: installed.html automatically checks IndexedDB and boots the exact package. On failure select spectacle.atum explicitly. No embedded binary or network dependency.\n')
+print('Installed launcher',len(installed.encode('utf-8')),'bytes; package',len(package),'bytes')

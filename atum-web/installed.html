@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATUM / RAITH / SPECTACLE</title>
+<div style="background:#080510;color:white;border-radius:12px;overflow:hidden;font:14px system-ui">
+<canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
+<div id="setup" style="padding:14px;text-align:center">
+<h2>ATUM / RAITH / SPECTACLE</h2>
+<button id="boot">Boot stored</button>
+<div id="repair" hidden style="padding:10px">
+<p>Install the exact spectacle.atum package once.</p>
+<label>Install package <input type="file" id="file"></label>
+</div></div>
+<div style="padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+<button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
+<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select>
+<label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1"></label>
+<span id="status" role="status">Ready</span></div></div>
+<script>
+__ATUM_BOOT__
+__CORE__
+__STORAGE__
+const manifest=__PIN__;
+const $=id=>document.getElementById(id);
+let generation=0,busy=false;
+function report(s){$("status").textContent=s}
+async function start(){
+    const runtime=await bootInstalled(indexedDB,manifest);
+    const cv=$("screen"),ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(W,H);
+    let t=1,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+    const id=++generation;
+    function render(){
+        runtime.frame(t,original);
+        const p=runtime.pixels(),o=img.data;
+        for(let i=0;i<N;i++){const v=p[i*2]*256+p[i*2+1];o[i*4]=(v>>11)*255/31;o[i*4+1]=((v>>5)&63)*255/63;o[i*4+2]=(v&31)*255/31;o[i*4+3]=255}
+        ctx.putImageData(img,0,0);cv.style.display="block";count++;
+    }
+    $("chapter").value="0";$("pause").textContent="Pause";$("speed").value="1";
+    $("chapter").onchange=()=>{original=$("chapter").value==="original";t=original?0:12*Number($("chapter").value)+1;render()};
+    $("pause").onclick=()=>{playing=!playing;$("pause").textContent=playing?"Pause":"Play"};
+    $("reset").onclick=()=>{t=0;render()};
+    $("speed").oninput=ev=>speed=Number(ev.target.value);
+    for(const n of ["pause","reset","chapter"])$(n).disabled=false;
+    function tick(now){
+        if(id!==generation)return;
+        try{
+            const dt=Math.min(.1,(now-last)/1000);last=now;
+            if(playing){t=(t+dt*speed)%(original?86400:runtime.duration());render();if(!original)$("chapter").value=String(runtime.chapter(t))}
+            if(now-stamp>=1000){report("ATUM PASS · IndexedDB · RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"paused")+" · 1280×720 RGB565");stamp=now;count=0}
+            requestAnimationFrame(tick);
+        }catch(e){report("FAIL: "+e.message)}
+    }
+    render();$("repair").hidden=true;report("ATUM CRC PASS · IndexedDB · Spectacle active");requestAnimationFrame(tick);
+}
+
+async function action(install){
+    if(busy)return;busy=true;$("boot").disabled=true;$("file").disabled=true;
+    try{
+        report(install?"Verifying and installing package...":"Checking IndexedDB...");
+        if(install){
+            const file=$("file").files[0];
+            if(!file)throw Error("No package selected");
+            await installPackage(indexedDB,manifest,new Uint8Array(await file.arrayBuffer()));
+        }
+        await start();
+    }catch(e){$("repair").hidden=false;report("FAIL · "+e.message)}
+    finally{busy=false;$("boot").disabled=false;$("file").disabled=false}
+}
+$("boot").onclick=()=>action(false);
+$("file").onchange=()=>action(true);
+action(false);
+</script>

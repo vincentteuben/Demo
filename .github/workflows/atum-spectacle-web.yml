@@ -27,6 +27,10 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           bash atum-web/build.sh
+      - name: Test installed launcher with independent IndexedDB contexts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/idb-test" --no-audit --no-fund fake-indexeddb@6.0.0
+          node atum-web/installed-test.mjs build-atum-web "$RUNNER_TEMP/idb-test/node_modules/fake-indexeddb/build/esm/index.js"
       - uses: actions/upload-artifact@v4
         with:
           name: ATUM-RAITH-SPECTACLE-web
