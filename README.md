@@ -106,8 +106,12 @@ This new hardware target uses the original Organic Spectacle (the animated
 KEHMRA SVG with real gradients, as on TAB5) at native 800x480 RGB565,
 AA3 and O3. It is not yet the later 10-chapter 1280x720 compositor.
 The first screen shows red, green, blue, white and black vertical bars
-for visual LCD acceptance. The RGB bus and 15 MHz timings match
+for visual LCD acceptance. The RGB bus pins and porch timings match
 [Elecrow's reference](https://github.com/Elecrow-RD/CrowPanel-5.0-HMI-ESP32-Display-800x480).
+The pixel clock alone is reduced from 15 MHz to 10 MHz to test whether
+lower scanout bandwidth eliminates the observed horizontal image shifts.
+The 15 MHz hardware baseline was approximately 3.94 application FPS;
+10 MHz stability and performance require hardware measurement.
 GPIO2 controls the backlight; GPIO38 is driven high for display enable.
 Arduino-ESP32 2.0.17 uses the ESP-IDF 4.4 RGB panel driver, with a PSRAM
 scanout framebuffer. Single scanout buffer; tearing is possible.

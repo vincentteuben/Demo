@@ -55,7 +55,7 @@ bool lcd_init(){
     const int data[]={8,3,46,9,1,5,6,7,15,16,4,45,48,47,21,14};
     for(unsigned i=0;i<16;++i)c.data_gpio_nums[i]=data[i];
     c.flags.fb_in_psram=1;
-    c.timings.pclk_hz=15000000;
+    c.timings.pclk_hz=10000000;
     c.timings.h_res=W;c.timings.v_res=H;
     c.timings.hsync_front_porch=8;c.timings.hsync_pulse_width=4;c.timings.hsync_back_porch=43;
     c.timings.vsync_front_porch=8;c.timings.vsync_pulse_width=4;c.timings.vsync_back_porch=12;
@@ -64,7 +64,7 @@ bool lcd_init(){
        !check(esp_lcd_panel_reset(panel),"LCD reset") ||
        !check(esp_lcd_panel_init(panel),"LCD init"))return false;
     digitalWrite(2,HIGH);
-    Serial.println("LCD RGB565 | 800x480 | 15 MHz | initialized");
+    Serial.println("LCD RGB565 | 800x480 | 10 MHz | initialized");
     return true;
 }
 
