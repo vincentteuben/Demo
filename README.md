@@ -1,5 +1,12 @@
 # Demo
 
+## Boot with an LLM
+
+**`Boot github.com/vincentteuben/Demo`**
+
+Start with [llms.txt](llms.txt) and the official [boot launcher](boot.html). It loads the iPad-accepted SPECTACLE build, with optional explicit local caching of the verified WASM for subsequent boots. No changes to the installed RAITH Micro GPU or ATUM. The new cross-chat boot acceptance is still to be tested on-device.
+
+
 Integration demo of RAITH (display), RASTA (raster primitives) and KEHMRA (vector graphics). The organic spectacle animates the original color SVG, including its cubic control points and linear/radial gradients, at 1280x720.
 
 ## Desktop (Linux)

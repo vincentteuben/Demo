@@ -1,0 +1,142 @@
+<div style="background:#080510;color:#e5cc98;border-radius:12px;overflow:hidden;font:13px system-ui">
+<canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
+<div id="boot" style="min-height:220px;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center">
+<div style="font-size:30px;letter-spacing:5px;font-weight:bold">SPECTACLE</div>
+<div>RAITH / RASTA / KEHMRA · THE SIX CHAPTERS</div>
+<div id="message" role="status">Looking for verified Demo module...</div>
+<div id="install" hidden>
+<a href="https://github.com/vincentteuben/Demo/releases/download/spectacle-show/spectacle.wasm" target="_blank" rel="noopener" style="color:#e5cc98">Download the official spectacle.wasm</a>
+<p>Choose the 130166-byte WASM to start. Optionally remember this exact public binary on this device.</p>
+<label><input id="remember" type="checkbox"> Remember verified module for future boots</label>
+<input id="file" type="file" style="display:block;margin:10px auto;max-width:250px">
+<button id="retry">Check saved module again</button>
+</div></div>
+<div style="padding:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid #ffffff20">
+<button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
+<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 Prism</option><option value="2">03 Hyperspace</option><option value="3">04 Impossible Cube</option><option value="4">05 Kaleidoscope</option><option value="5">06 Apotheosis</option><option value="original">Original</option></select>
+<label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1" style="width:65px"></label>
+<span id="status" role="status" style="margin-left:auto">BOOTING</span>
+</div>
+<div style="height:3px;background:#1a1424"><div id="progress" style="height:100%;background:#a78bfa;width:0%"></div></div>
+</div>
+<script>
+(()=>{
+const PIN={"schema":1,"source":"609eeae3ca5d0ffaf44c5fa8042ec488a1c5bacd","release":"spectacle-show","bytes":130166,"sha256":"a41e3bbe2757f9ed2288361ef28395cf949561a4ae027621712a41289f4012a9","width":1280,"height":720,"format":"RGB565","duration":72,"chapters":6,"url":"https://github.com/vincentteuben/Demo/releases/download/spectacle-show/spectacle.wasm"};
+const $=id=>document.getElementById(id);
+const DB="SPECTACLE_DEMO",STORE="modules",KEY=PIN.sha256;
+// BEGIN RUNTIME
+async function bootSpectacle(bytes){
+ const mod=await WebAssembly.compile(bytes);
+ let e;
+ const dv=()=>new DataView(e.memory.buffer);
+ const wasi={
+  proc_exit:code=>{throw Error("WASM exit "+code)},
+  fd_write:(fd,iov,n,written)=>{let total=0;const v=dv();for(let i=0;i<n;i++)total+=v.getUint32(iov+i*8+4,true);v.setUint32(written,total,true);return 0},
+  fd_close:()=>8,fd_seek:()=>8,fd_read:()=>8,fd_fdstat_get:()=>8,
+  environ_sizes_get:(a,b)=>{dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0},
+  environ_get:()=>0,args_sizes_get:(a,b)=>{dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0},args_get:()=>0,
+  clock_time_get:(id,precision,p)=>{dv().setBigUint64(p,BigInt(Math.floor(performance.now()*1e6)),true);return 0}
+ };
+ const env={emscripten_notify_memory_growth:()=>{},emscripten_resize_heap:()=>0,abort:()=>{throw Error("WASM abort")}};
+ const imports={wasi_snapshot_preview1:wasi,env};
+ for(const i of WebAssembly.Module.imports(mod)){
+  if(i.kind!=="function"||typeof imports[i.module]?.[i.name]!=="function")throw Error("Unsupported WASM import "+i.module+"."+i.name);
+ }
+ e=(await WebAssembly.instantiate(mod,imports)).exports;
+ for(const n of ["demo_width","demo_height","demo_pixels","demo_init","demo_frame","demo_original_frame","demo_duration","demo_chapter"])if(typeof e[n]!=="function")throw Error("Missing export "+n);
+ if(!(e.memory instanceof WebAssembly.Memory))throw Error("Missing memory");
+ if(typeof e._initialize==="function")e._initialize();else throw Error("Missing reactor initializer");
+ if(e.demo_width()!==1280||e.demo_height()!==720||e.demo_init()!==0)throw Error("Spectacle init failed");
+ return e;
+}
+// END RUNTIME
+async function verify(bytes){
+ if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==PIN.bytes)throw Error("Wrong WASM size; expected "+PIN.bytes+" bytes");
+ if(!globalThis.crypto?.subtle)throw Error("SHA-256 unavailable");
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+ if(digest!==PIN.sha256)throw Error("SHA-256 mismatch");
+ return bytes;
+}
+function openDB(write){
+ return new Promise((resolve,reject)=>{
+  if(typeof indexedDB==="undefined"){reject(Error("Local storage unavailable"));return}
+  const req=write?indexedDB.open(DB,1):indexedDB.open(DB);
+  let missing=false,blocked=false;
+  req.onupgradeneeded=()=>{
+   if(!write){missing=true;req.transaction.abort();return}
+   if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);
+  };
+  req.onerror=()=>reject(Error(missing?"No saved module":req.error?.message||"Storage unavailable"));
+  req.onblocked=()=>{blocked=true;reject(Error("Storage blocked"))};
+  req.onsuccess=()=>{if(blocked)req.result.close();else resolve(req.result)};
+ });
+}
+async function storage(write,bytes){
+ const db=await openDB(write);
+ try{return await new Promise((resolve,reject)=>{
+  let value;
+  const tx=db.transaction(STORE,write?"readwrite":"readonly");
+  tx.oncomplete=()=>resolve(value);
+  tx.onerror=tx.onabort=()=>reject(tx.error||Error("Storage transaction failed"));
+  const req=write?tx.objectStore(STORE).put(bytes,KEY):tx.objectStore(STORE).get(KEY);
+  req.onsuccess=()=>{value=req.result};
+ })}finally{db.close()}
+}
+let running=false,busy=false;
+function fail(err){
+ $("message").textContent=String(err.message||err);
+ $("install").hidden=false;$("status").textContent="NOT LOADED";
+}
+async function launch(bytes,remember){
+ await verify(bytes);
+ const e=await bootSpectacle(bytes);
+ if(e.demo_duration()!==PIN.duration)throw Error("Unexpected show duration");
+ let saved=false;
+ if(remember){try{await storage(true,bytes);await verify(await storage(false));saved=true}catch(err){$("message").textContent="Cache unavailable: "+err.message}}
+ const cv=$("screen"),ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(PIN.width,PIN.height);
+ let t=1,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+ function render(){
+  if((original?e.demo_original_frame(t):e.demo_frame(t))!==0)throw Error("Native frame failed");
+  const p=new Uint8Array(e.memory.buffer,e.demo_pixels(),PIN.width*PIN.height*2),o=img.data;
+  for(let i=0;i<PIN.width*PIN.height;i++){
+   const v=p[2*i]*256+p[2*i+1];o[4*i]=(v>>11)*255/31;o[4*i+1]=((v>>5)&63)*255/63;o[4*i+2]=(v&31)*255/31;o[4*i+3]=255;
+  }
+  ctx.putImageData(img,0,0);count++;
+  if(!original){$("chapter").value=String(e.demo_chapter(t));$("progress").style.width=(100*t/PIN.duration)+"%"}
+  else $("progress").style.width="0%";
+ }
+ render();running=true;cv.style.display="block";$("boot").style.display="none";
+ $("pause").disabled=$("reset").disabled=$("chapter").disabled=false;
+ $("status").style.color="#86efac";$("status").textContent="RAITH ACTIVE · SHA-256 PASS"+(saved?" · SAVED":"");
+ $("pause").onclick=()=>{playing=!playing;$("pause").textContent=playing?"Pause":"Play"};
+ $("reset").onclick=()=>{t=0;render()};
+ $("speed").oninput=ev=>speed=Number(ev.target.value);
+ $("chapter").onchange=()=>{original=$("chapter").value==="original";t=original?0:12*Number($("chapter").value)+1;render()};
+ function tick(now){
+  try{
+   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
+   if(playing){t=(t+dt*speed)%(original?86400:PIN.duration);render()}
+   if(now-stamp>=1000){$("status").textContent="RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"PAUSED")+" · 720p"+(saved?" · SAVED":"");stamp=now;count=0}
+   requestAnimationFrame(tick);
+  }catch(err){$("status").textContent="FAIL: "+err.message}
+ }
+ requestAnimationFrame(tick);
+}
+async function auto(){
+ if(busy||running)return;busy=true;
+ try{
+  const bytes=await storage(false);
+  if(!bytes)throw Error("No saved module. Select the official WASM once.");
+  await launch(bytes,false);
+ }catch(err){fail(err)}finally{busy=false}
+}
+$("retry").onclick=auto;
+$("file").onchange=async()=>{
+ if(busy||running)return;
+ const f=$("file").files[0];if(!f)return;busy=true;
+ try{$("message").textContent="Verifying "+f.name;await launch(await f.arrayBuffer(),$("remember").checked)}
+ catch(err){fail(err)}finally{busy=false;$("file").value=""}
+};
+return auto();
+})();
+</script>

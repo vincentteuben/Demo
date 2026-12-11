@@ -2,6 +2,9 @@ name: Organic Spectacle WebAssembly
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'web/**'
   workflow_dispatch:
 permissions:
   contents: write
