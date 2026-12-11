@@ -5,7 +5,7 @@ on:
     paths: ['src/**','CMakeLists.txt','build.sh','tools/package_windows.py','.github/workflows/atum-spectacle-native.yml']
   workflow_dispatch:
 jobs:
-  null:
+  headless:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
