@@ -2,18 +2,18 @@
 <canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
 <div id="boot" style="min-height:220px;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center">
 <div style="font-size:30px;letter-spacing:5px;font-weight:bold">SPECTACLE</div>
-<div>RAITH / RASTA / KEHMRA · THE SIX CHAPTERS</div>
+<div>RAITH / RASTA / KEHMRA · THE TEN CHAPTERS</div>
 <div id="message" role="status">Looking for verified Demo module...</div>
 <div id="install" hidden>
-<a href="https://github.com/vincentteuben/Demo/releases/download/spectacle-show/spectacle.wasm" target="_blank" rel="noopener" style="color:#e5cc98">Download the official spectacle.wasm</a>
-<p>Choose the 130166-byte WASM to start. Optionally remember this exact public binary on this device.</p>
+<a href="https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.wasm" target="_blank" rel="noopener" style="color:#e5cc98">Download the official spectacle.wasm</a>
+<p>Choose the 281856-byte WASM to start. Optionally remember this exact public binary on this device.</p>
 <label><input id="remember" type="checkbox"> Remember verified module for future boots</label>
 <input id="file" type="file" style="display:block;margin:10px auto;max-width:250px">
 <button id="retry">Check saved module again</button>
 </div></div>
 <div style="padding:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid #ffffff20">
 <button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
-<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 Prism</option><option value="2">03 Hyperspace</option><option value="3">04 Impossible Cube</option><option value="4">05 Kaleidoscope</option><option value="5">06 Apotheosis</option><option value="original">Original</option></select>
+<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select>
 <label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1" style="width:65px"></label>
 <span id="status" role="status" style="margin-left:auto">BOOTING</span>
 </div>
@@ -21,7 +21,7 @@
 </div>
 <script>
 (()=>{
-const PIN={"schema":1,"source":"609eeae3ca5d0ffaf44c5fa8042ec488a1c5bacd","release":"spectacle-show","bytes":130166,"sha256":"a41e3bbe2757f9ed2288361ef28395cf949561a4ae027621712a41289f4012a9","width":1280,"height":720,"format":"RGB565","duration":72,"chapters":6,"url":"https://github.com/vincentteuben/Demo/releases/download/spectacle-show/spectacle.wasm"};
+const PIN={"schema":1,"source":"5fac09cf9943728c70f57b205125ec40aec8ddab","release":"spectacle-complete","bytes":281856,"sha256":"1e797181258298f42d1ed83b24402102f79c11bec009cb98f6a1f829592f99f6","width":1280,"height":720,"format":"RGB565","duration":120,"chapters":10,"url":"https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.wasm"};
 const $=id=>document.getElementById(id);
 const DB="SPECTACLE_DEMO",STORE="modules",KEY=PIN.sha256;
 // BEGIN RUNTIME

@@ -4,7 +4,7 @@
 
 **`Boot github.com/vincentteuben/Demo`**
 
-Start with [llms.txt](llms.txt) and the official [boot launcher](boot.html). It loads the iPad-accepted SPECTACLE build, with optional explicit local caching of the verified WASM for subsequent boots. No changes to the installed RAITH Micro GPU or ATUM. The new cross-chat boot acceptance is still to be tested on-device.
+Start with [llms.txt](llms.txt) and the official [boot launcher](boot.html). It loads the CI-tested ten-chapter SPECTACLE build, with optional explicit local caching of the verified WASM for subsequent boots. No changes to the installed RAITH Micro GPU or ATUM. The new cross-chat boot acceptance is still to be tested on-device.
 
 
 Integration demo of RAITH (display), RASTA (raster primitives) and KEHMRA (vector graphics). The organic spectacle animates the original color SVG, including its cubic control points and linear/radial gradients, at 1280x720.
@@ -63,4 +63,4 @@ The new rolling release is [spectacle-show](https://github.com/vincentteuben/Dem
 
 ### SPECTACLE COMPLETE
 
-Ten 12-second chapters (120 seconds): Genesis, RASTA Rampage, Type Gallery, Prism, Pocket GUI, Hyperspace, Neon Circuit, Impossible Cube, Kaleidoscope, Apotheosis. RASTA renders raster primitives and a bitmap sinus scroller inside a KEHMRA CRT bezel; KEHMRA renders its actual default vector font on a light type specimen; Pocket GUI is a scripted workstation concept, and Neon Circuit is a deterministic arcade racer attract-mode (not a playable game). Alternating diagonal wipes and hard cuts replace the uniform fades. The six-chapter accepted binary stays at its separate release; the new tested build publishes to [spectacle-complete](https://github.com/vincentteuben/Demo/releases/tag/spectacle-complete). The existing boot pin remains on the accepted six-chapter binary until the new release hash is verified and promoted.
+Ten 12-second chapters (120 seconds): Genesis, RASTA Rampage, Type Gallery, Prism, Pocket GUI, Hyperspace, Neon Circuit, Impossible Cube, Kaleidoscope, Apotheosis. RASTA renders raster primitives and a bitmap sinus scroller inside a KEHMRA CRT bezel; KEHMRA renders its actual default vector font on a light type specimen; Pocket GUI is a scripted workstation concept, and Neon Circuit is a deterministic arcade racer attract-mode (not a playable game). Alternating diagonal wipes and hard cuts replace the uniform fades. The six-chapter accepted binary stays at its separate release; the new tested build publishes to [spectacle-complete](https://github.com/vincentteuben/Demo/releases/tag/spectacle-complete). The boot pin now selects the CI-tested ten-chapter release. Device acceptance remains open.

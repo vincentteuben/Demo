@@ -15,6 +15,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/spectacle
-          gh release download spectacle-show --pattern spectacle.wasm --dir /tmp/spectacle
+          release=$(node -p "require('./boot.json').release")
+          gh release download "$release" --pattern spectacle.wasm --dir /tmp/spectacle
       - name: Test official launcher
         run: node tests/boot.mjs /tmp/spectacle/spectacle.wasm
