@@ -16,15 +16,18 @@ dep(kehmra https://github.com/vincentteuben/kehmra.git 1930c98814d23299bdccf5d8e
 set(tinyxml2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(tinyxml2 GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git GIT_TAG 10.0.0)
 FetchContent_MakeAvailable(tinyxml2)
-add_library(logo STATIC src/logo.cpp src/crown.cpp src/spectacle.cpp ${rasta_SOURCE_DIR}/src/rasta.cpp ${kehmra_SOURCE_DIR}/src/kehmra.cpp)
-target_include_directories(logo PRIVATE ${rasta_SOURCE_DIR}/include ${kehmra_SOURCE_DIR}/include)
+add_library(logo STATIC src/logo.cpp src/crown.cpp src/spectacle.cpp web/show.cpp ${rasta_SOURCE_DIR}/src/rasta.cpp ${kehmra_SOURCE_DIR}/src/kehmra.cpp)
+target_include_directories(logo PRIVATE src web ${rasta_SOURCE_DIR}/include ${kehmra_SOURCE_DIR}/include)
 target_link_libraries(logo PRIVATE tinyxml2::tinyxml2)
 target_compile_definitions(logo PRIVATE COLOR_LOGO_PATH="${kehmra_SOURCE_DIR}/design/khemra_color.svg")
 target_compile_definitions(logo PRIVATE CROWN_PATH="${kehmra_SOURCE_DIR}/design/crown.svg")
 target_compile_definitions(logo PRIVATE LOGO_PATH="${kehmra_SOURCE_DIR}/design/khemra_black.svg")
 # The two upstream Display classes have different ABIs and the same global
 # name. Compile RASTA and KEHMRA together under a distinct type name.
-target_compile_definitions(logo PRIVATE Display=RastaDisplay)
+target_compile_definitions(logo PRIVATE Display=RastaDisplay KEHMRA_AA_GRID=3 SPECTACLE_POSITION_CACHE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(logo PRIVATE -ffp-contract=off)
+endif()
 set(contract_dir "${contracts_SOURCE_DIR}")
 if(NOT EXISTS "${contract_dir}/Display.h")
   message(FATAL_ERROR "Missing RAITH display contract: ${contract_dir}")
@@ -38,5 +41,5 @@ target_include_directories(bounce PRIVATE ${raith_SOURCE_DIR}/include "${contrac
 target_link_libraries(bounce PRIVATE logo SDL3::SDL3)
 
 add_executable(spectacle src/spectacle_main.cpp)
-target_include_directories(spectacle PRIVATE ${raith_SOURCE_DIR}/include "${contract_dir}")
+target_include_directories(spectacle PRIVATE web ${raith_SOURCE_DIR}/include "${contract_dir}")
 target_link_libraries(spectacle PRIVATE logo SDL3::SDL3)

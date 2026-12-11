@@ -20,7 +20,7 @@ sh build.sh
 The default demo displays the original `design/crown.svg` from KEHMRA on a white canvas, with slow viewport motion and gentle breathing. Original geometry and colors are preserved; KEHMRA renders the SVG each frame. Escape exits.
 
 - `./build/demo`: crown showcase (default).
-- `./build/spectacle`: original colorful organic animation.
+- `./build/spectacle`: SPECTACLE COMPLETE, the same ten-chapter C++ compositor as WebAssembly (fullscreen, Escape exits).
 - `./build/bounce`: original bouncing logo benchmark.
 
 TAB5 crown showcase: `pio run -e tab5_crown -t upload && pio device monitor -b 115200`. The existing spectacle and benchmark targets are unchanged. The crown uses a square RGBA drawing surface and native RGB565 presentation; it is not the spectacle performance benchmark.
@@ -59,7 +59,7 @@ The new web build is a 72-second looping show, exclusively composed in C++ insid
 
 The web UI offers chapter selection, pause, reset, speed, and the original demo. The original C++ renderer is unchanged; CI compares its three reference frames bit-for-bit against the successful iPad build and tests motion, color diversity, determinism and looping in every chapter. The original release remains available separately with its original SHA.
 
-The new rolling release is [spectacle-show](https://github.com/vincentteuben/Demo/releases/tag/spectacle-show). The old [spectacle-web](https://github.com/vincentteuben/Demo/releases/tag/spectacle-web) is not overwritten. Desktop and TAB5 targets remain unchanged; the six-chapter show has not yet been profiled on TAB5.
+The new rolling release is [spectacle-show](https://github.com/vincentteuben/Demo/releases/tag/spectacle-show). The old [spectacle-web](https://github.com/vincentteuben/Demo/releases/tag/spectacle-web) is not overwritten. The ten-chapter successor is shared with desktop SDL3; TAB5 retains the original benchmark.
 
 ### SPECTACLE COMPLETE
 
