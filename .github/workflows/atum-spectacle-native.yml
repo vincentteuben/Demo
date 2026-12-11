@@ -1,0 +1,56 @@
+name: ATUM RAITH Spectacle native
+on:
+  push:
+    branches: [main]
+    paths: ['src/**','CMakeLists.txt','build.sh','tools/package_windows.py','.github/workflows/atum-spectacle-native.yml']
+  workflow_dispatch:
+jobs:
+  null:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build-null -DDEMO_HEADLESS=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-null -j2
+      - run: ./build-null/spectacle_atum_null build-null/raith.img build-null/bootloader.nv
+      - run: ./build-null/spectacle_atum_null build-null/raith.img build-null/bootloader.nv
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev
+      - run: |
+          git clone --depth 1 --branch release-3.2.0 https://github.com/libsdl-org/SDL.git /tmp/sdl
+          cmake -S /tmp/sdl -B /tmp/sdl-build -DCMAKE_BUILD_TYPE=Release -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -DCMAKE_INSTALL_PREFIX=/tmp/sdl-install
+          cmake --build /tmp/sdl-build -j2 && cmake --install /tmp/sdl-build
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/tmp/sdl-install
+      - run: cmake --build build --target spectacle_atum spectacle_atum_null -j2
+      - run: ./build/spectacle_atum_null build/raith.img build/bootloader.nv
+      - name: Real SDL presentation smoke test
+        run: xvfb-run -a ./build/spectacle_atum build/raith.img build/bootloader.nv --frames 3
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-sdl3
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target spectacle_atum spectacle_atum_null -j2
+      - run: ./build/spectacle_atum_null.exe build/raith.img build/bootloader.nv
+      - run: python tools/package_windows.py build/spectacle_atum.exe build/raith.img /ucrt64/bin dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ATUM-RAITH-SPECTACLE-win64
+          path: dist/

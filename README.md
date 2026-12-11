@@ -17,13 +17,25 @@ Install CMake, a C++ compiler, Git and SDL3 development libraries.
 sh build.sh
 ```
 
-The default demo displays the original `design/crown.svg` from KEHMRA on a white canvas, with slow viewport motion and gentle breathing. Original geometry and colors are preserved; KEHMRA renders the SVG each frame. Escape exits.
+The default build now boots the separate flat RAITH kernel through ATUM, then runs the full Spectacle. Use `sh build.sh null` for the headless ten-chapter acceptance test. The legacy `./build/demo` displays the original `design/crown.svg` from KEHMRA on a white canvas, with slow viewport motion and gentle breathing. Original geometry and colors are preserved; KEHMRA renders the SVG each frame. Escape exits.
 
 - `./build/demo`: crown showcase (default).
 - `./build/spectacle`: SPECTACLE COMPLETE, the same ten-chapter C++ compositor as WebAssembly (fullscreen, Escape exits).
 - `./build/bounce`: original bouncing logo benchmark.
 
 TAB5 crown showcase: `pio run -e tab5_crown -t upload && pio device monitor -b 115200`. The existing spectacle and benchmark targets are unchanged. The crown uses a square RGBA drawing surface and native RGB565 presentation; it is not the spectacle performance benchmark.
+
+## ATUM native acceptance
+
+The native integration uses the same original C++ Show::frame compositor.
+ATUM validates and boots an independently compiled flat RAITH image from
+persistent storage; RAITH owns the frame loop and writes the shared RGB565
+framebuffer. SDL3 and Spectacle callbacks are supplied by the host, not
+linked into ATUM. The application is still a caller callback, not a separately
+loaded native binary. NULL tests all ten chapters, animation, determinism
+and every presented pixel. Windows CI packages the native runner, RAITH image
+and required SDL/MinGW DLLs for START-SPECTACLE.cmd. Real-device acceptance
+remains separate from CI.
 
 ## TAB5
 
