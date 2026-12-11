@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RAITH · SPECTACLE / 6 chapters</title>
+<title>RAITH · SPECTACLE / 10 chapters</title>
 <div style="background:#080510;color:white;border-radius:12px;overflow:hidden;font:14px system-ui">
 <canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
 <div style="padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
 <button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
-<label>Chapter <select id="chapter"><option value="0">01 Genesis</option><option value="1">02 Prism</option><option value="2">03 Hyperspace</option><option value="3">04 Impossible Cube</option><option value="4">05 Kaleidoscope</option><option value="5">06 Apotheosis</option><option value="original">Original</option></select></label>
+<label>Chapter <select id="chapter"><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select></label>
 <label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1"></label>
 <span id="status">Booting RAITH WASM...</span></div></div>
 <script>
@@ -14,7 +14,7 @@ __RUNTIME__
  try{
  const e=await bootSpectacle(Uint8Array.from(atob("__PAYLOAD__"),c=>c.charCodeAt(0)));
  const ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(1280,720);
- let t=0,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+ let t=1,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
  const pause=document.getElementById("pause"),reset=document.getElementById("reset"),chapter=document.getElementById("chapter");
  chapter.onchange=()=>{original=chapter.value==="original";t=original?0:12*Number(chapter.value)+1;render()};
  pause.disabled=reset.disabled=false;

@@ -17,16 +17,16 @@ for(const [i,t] of [0,2,5].entries()){
  assert.equal(e.demo_original_frame(t),0);
  assert.equal(sha(getFrame()),originalHashes[i],"Original frame changed at "+t);
 }
-assert.equal(e.demo_duration(),72);
+assert.equal(e.demo_duration(),120);
 const hashes=new Set;
 const before=e.memory.buffer.byteLength;
-for(let ch=0;ch<6;ch++){
+for(let ch=0;ch<10;ch++){
  const t=ch*12+4;
  assert.equal(e.demo_chapter(t),ch);
  assert.equal(e.demo_frame(t),0);
  const b=getFrame(),h=sha(b),colors=new Set;
  for(let i=0;i<b.length;i+=16)colors.add(b.readUInt16BE(i));
- assert.ok(colors.size>400,"Chapter lacks color diversity: "+ch+" "+colors.size);
+ assert.ok(colors.size>([1,2,4,6].includes(ch)?12:400),"Chapter lacks color diversity: "+ch+" "+colors.size);
  hashes.add(h);
  assert.equal(e.demo_frame(t+.25),0);
  assert.notEqual(sha(getFrame()),h,"Chapter must animate");
@@ -34,11 +34,11 @@ for(let ch=0;ch<6;ch++){
  assert.equal(sha(getFrame()),h,"Chapter must be deterministic");
  console.log("Chapter",ch+1,"PASS",colors.size,"sampled colors",h);
 }
-assert.equal(hashes.size,6);
+assert.equal(hashes.size,10);
 assert.equal(e.demo_frame(4),0);const loop=sha(getFrame());
-assert.equal(e.demo_frame(76),0);assert.equal(sha(getFrame()),loop);
-assert.equal(e.demo_frame(12),0);
+assert.equal(e.demo_frame(124),0);assert.equal(sha(getFrame()),loop);
+for(const t of [0,.3,.62,11.99,12,12.3,24,24.3,48.3,119.99,120])assert.equal(e.demo_frame(t),0);
 assert.notEqual(e.demo_frame(-1),0);
 assert.notEqual(e.demo_frame(NaN),0);
 assert.equal(e.memory.buffer.byteLength,before);
-console.log("Original pixel regression and six-chapter RAITH show PASS;",bytes.length,"WASM bytes");
+console.log("Original pixel regression and ten-chapter RAITH show PASS;",bytes.length,"WASM bytes");

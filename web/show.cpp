@@ -4,6 +4,8 @@
 #include "show.h"
 #include "spectacle.h"
 #include "rasta.h"
+#include "kehmra.h"
+#include <cstdio>
 #include "system_font.h"
 #include <algorithm>
 #include <cmath>
@@ -194,10 +196,168 @@ public:
         unsigned c=p[y*W+x],r=c>>11,g=(c>>5)&63,b=c&31;
         return ((r<<3|r>>2)<<24)|((g<<2|g>>4)<<16)|((b<<3|b>>2)<<8)|255;
     }
+    void fill_span(int x,int y,int n,uint32_t c)override{
+        if(unsigned(y)>=H||n<=0)return;int a=std::max(0,x),b=std::min(W,x+n);if(b<=a)return;
+        uint16_t v=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));std::fill(p+y*W+a,p+y*W+b,v);
+    }
+    void clear(uint32_t c)override{uint16_t v=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));std::fill(p,p+W*H,v);}
     const void* pixels()const override{return nullptr;}
 };
+
+void label(Rasta& r,int x,int y,const char* s,uint32_t color,int scale=2){r.text(x,y,s,color,font_system,scale);}
+void centered(Rasta& r,int y,const char* s,uint32_t c,int scale){label(r,(W-r.text_width(s,font_system,scale))/2,y,s,c,scale);}
+void vectorLabel(Kehmra& k,float x,float y,const char* s,float size,uint32_t c){k.text(x,y,s,size,c);}
+uint32_t rgba565(uint16_t c){unsigned r=c>>11,g=(c>>5)&63,b=c&31;return ((r<<3|r>>2)<<24)|((g<<2|g>>4)<<16)|((b<<3|b>>2)<<8)|255u;}
+void rampage(Ink d,float t){
+    TextDisplay target(d.p);Rasta r(target);Kehmra k(target);
+    r.clear(0x160b36ff);
+    // A genuine KEHMRA rounded CRT bezel, framing a RASTA-only raster show.
+    k.begin_path();k.move_to(114,72);k.line_to(1166,72);
+    k.cubic_to(1220,72,1234,104,1234,152);k.line_to(1234,568);
+    k.cubic_to(1234,620,1204,648,1150,648);k.line_to(130,648);
+    k.cubic_to(76,648,46,620,46,568);k.line_to(46,152);
+    k.cubic_to(46,104,60,72,114,72);k.close_path();
+    k.draw_path(KehmraPaint{0x383260ff,0xd4c0ffff,3});
+    r.fill_rect(80,107,1120,505,0x080c22ff);
+    for(int i=0;i<14;++i){
+        int y=164+i*25+int(16*wave(t*2+i*.45f));
+        uint32_t c=rgba565(rainbow(i*.43f+t*1.6f,.85f));
+        r.fill_rect(82,y,1116,15,c);r.line(82,y,1197,y,0xffffffff);
+    }
+    for(int i=0;i<85;++i){
+        int x=90+int(std::fmod(rnd(i+701)*1100+t*(35+i%7*9),1100.f));
+        int y=115+int(rnd(i+1001)*480);
+        r.fill_circle(x,y,1+i%3,0xe1eaffff);
+    }
+    r.fill_rect(110,208,1060,125,0x080c22ff);
+    centered(r,229,"R A S T A",0x34ffffff,12);
+    r.fill_rect(110,344,1060,98,0x080c22ff);
+    const char* text="RASTER  /  LINES  /  CIRCLES  /  TRIANGLES  /  BITMAP FONTS  /  ";
+    int len=0;while(text[len])++len;
+    for(int i=0;i<23;++i){
+        int j=int(t*5)+i;char ch[2]={text[j%len],0};
+        int x=126+i*45-int(std::fmod(t*225,45.f));
+        if(x<112||x>1135)continue;
+        label(r,x,365+int(23*wave(i*.55f+t*3)),ch,rgba565(rainbow(i*.36f+t*1.4f)),5);
+    }
+    for(int i=0;i<13;++i){
+        int x=145+i*82,y=500+int(29*wave(t*2+i*.55f));
+        auto col=rgba565(rainbow(i*.55f+t*.9f));
+        if(i%3==0){r.fill_circle_aa(x,y,21,col);r.circle_aa(x,y,31,0xffffffff);}
+        else if(i%3==1){r.fill_triangle(x,y-27,x-27,y+22,x+27,y+22,col);r.triangle(x,y-27,x-27,y+22,x+27,y+22,0xffffffff);}
+        else{r.fill_rect(x-22,y-22,44,44,col);r.rect(x-28,y-28,56,56,0xffffffff);}
+        r.line_aa(x,y,x+int(32*wave(t+i)),y-45,0xffffffff);
+    }
+    label(r,96,623,"RASTA / NATIVE BITMAP AND RASTER PRIMITIVES",0xded7ffff,2);
+    label(r,1050,623,"RGB565",0xffffffff,2);
+}
+void typography(Ink d,float t){
+    TextDisplay target(d.p);Rasta r(target);Kehmra k(target);
+    r.clear(0xf4edddff);
+    r.fill_rect(52,52,1176,4,0xb4924dff);
+    r.fill_rect(52,650,1176,4,0xb4924dff);
+    for(int i=0;i<7;++i)r.line(58,145+i*72,1222,145+i*72,0xe2d6c0ff);
+    label(r,58,77,"KEHMRA / TYPE SPECIMEN 01",0x554634ff,3);
+    const float size=137+9*wave(t*1.2f);
+    const char* title="KEHMRA";
+    vectorLabel(k,(W-Kehmra::text_width(title,size))/2,255,title,size,0x262b30ff);
+    vectorLabel(k,74,345,"Aa Bb Cc Dd Ee",57,0x8c5b2aff);
+    vectorLabel(k,74,425,"0123456789",66,0x343b40ff);
+    vectorLabel(k,74,505,"The quick brown fox",42,0x3e6366ff);
+    vectorLabel(k,74,575,"Scalable vector type",38,0x262b30ff);
+    k.circle(1090,466,100,KehmraPaint{0xd7bd80ff,0x9b713bff,2});
+    const float s=90+11*wave(t*1.7f);
+    vectorLabel(k,1090-Kehmra::text_width("Aa",s)/2,491,"Aa",s,0x342c21ff);
+    label(r,62,672,"DEFAULT VECTOR FONT / ROBOTO OUTLINES / NATIVE KEHMRA",0x554634ff,2);
+}
+void guiScene(Ink d,float t){
+    TextDisplay target(d.p);Rasta r(target);Kehmra k(target);
+    r.clear(0x154f56ff);
+    r.fill_rect(0,0,W,48,0xe5e8dcff);r.line(0,48,W-1,48,0x102e36ff);
+    label(r,28,12,"PocketOS  /  WORKSTATION",0x173b40ff,3);
+    label(r,1098,16,"01:23  READY",0x173b40ff,2);
+    // Desktop icons and layered windows are a scripted GUI showcase, not a running OS.
+    for(int i=0;i<4;++i){
+        int y=90+i*114;
+        r.fill_rect(39,y,66,54,0xcee0d4ff);r.rect(39,y,66,54,0x092e39ff);
+        r.fill_rect(48,y+9,48,30,0x36727aff);
+        const char* names[]={"FILES","DISPLAY","AUDIO","APPS"};
+        label(r,32,y+66,names[i],0xe9f9eeff,2);
+    }
+    r.fill_rect(154,100,1030,516,0x0d3036ff);
+    r.fill_rect(142,88,1030,516,0xe6e5d8ff);r.rect(142,88,1030,516,0x101e25ff);
+    r.fill_rect(142,88,1030,47,0x1f3849ff);label(r,163,100,"SYSTEM CONTROL CENTER",0xf4f5eaff,3);
+    for(int i=0;i<3;++i){r.fill_rect(1058+i*34,100,23,22,0xd6e0dfff);r.rect(1058+i*34,100,23,22,0x172b33ff);}
+    r.fill_rect(160,150,227,434,0xc3cbc2ff);
+    const char* tabs[]={"Overview","Display","Input","Audio","Storage"};
+    int active=int(t/2)%5;
+    for(int i=0;i<5;++i){if(i==active)r.fill_rect(168,167+i*63,210,47,0x417e83ff);label(r,181,180+i*63,tabs[i],i==active?0xffffffff:0x233d42ff,3);}
+    vectorLabel(k,421,213,"System",51,0x233d42ff);
+    const char* rows[]={"DISPLAY / RGB565","AUDIO / PCM","INPUT / TOUCH","STORAGE / LOCAL"};
+    for(int i=0;i<4;++i){
+        int y=253+i*66;label(r,425,y,rows[i],0x293d44ff,2);
+        r.fill_rect(730,y-4,350,18,0xb0b9b2ff);
+        int val=65+int(240*(.5f+.5f*wave(t*.9f+i)));
+        r.fill_rect(730,y-4,val,18,0x398b85ff);
+        r.circle_aa(730+val,y+5,10,0x183e44ff);
+    }
+    r.fill_rect(420,535,710,44,0xd0d5caff);
+    label(r,434,546,"RAITH  /  RASTA  /  KEHMRA",0x25494cff,2);
+    int px=650+int(370*wave(t*.67f)),py=350+int(145*wave(t*1.1f));
+    r.fill_triangle(px,py,px,py+29,px+21,py+20,0xffffffff);
+    r.triangle(px,py,px,py+29,px+21,py+20,0x10242aff);
+    r.fill_rect(0,680,W,40,0x17343cff);label(r,25,691,"POCKETOS CONCEPT   /   AUTOMATED GUI SHOWCASE",0xe6ece3ff,2);
+}
+void arcade(Ink d,float t){
+    TextDisplay target(d.p);Rasta r(target);
+    // Attract-mode futuristic racer; deterministic motion, no fake player input.
+    r.clear(0x12152aff);
+    for(int y=70;y<320;y+=3){
+        int v=(y-70)/4;r.fill_rect(0,y,W,3,rgba565(rgb(25+v,18+v/3,52+v)));
+    }
+    r.fill_circle(640,216,98,0xf5a34aff);
+    for(int i=0;i<12;++i){
+        int y=205+i*8;r.fill_rect(540,y,200,3,0x823660ff);
+    }
+    for(int i=0;i<18;++i){
+        int x=i*80;int h=40+int(rnd(i+91)*113);
+        r.fill_rect(x,320-h,65,h,0x242b50ff);
+        for(int j=0;j<h-10;j+=17)r.fill_rect(x+8,320-h+8+j,12,4,0xde8f52ff);
+    }
+    // Perspective road, alternating stripes, curve, track markers.
+    for(int y=320;y<H;++y){
+        float z=float(y-320)/400.f;float curve=wave(t*.75f+z*2.5f)*130*z*z;
+        int cx=640+int(curve),half=22+int(z*610);
+        int stripe=int(9.f/(z+.09f)+t*7)&1;
+        r.fill_rect(0,y,W,1,stripe?0x273b4dff:0x1d303eff);
+        r.fill_rect(cx-half,y,half*2,1,stripe?0x30374aff:0x41485aff);
+        int curb=3+int(z*18);
+        r.fill_rect(cx-half,y,curb,1,stripe?0xffba57ff:0xeff4eaff);
+        r.fill_rect(cx+half-curb,y,curb,1,stripe?0xffba57ff:0xeff4eaff);
+        if(stripe)r.fill_rect(cx-1-int(z*6),y,3+int(z*12),1,0xf5e7bbff);
+    }
+    for(int i=0;i<5;++i){
+        float z=std::fmod(t*.29f+i*.21f,1.f);int y=320+int(z*z*390);
+        int x=640+int(wave(t*.75f+z*2.5f)*130*z*z)+int((i%2?1:-1)*z*210);
+        int w=12+int(z*78),h=8+int(z*43);
+        r.fill_rect(x-w/2,y-h,w,h,0x292439ff);r.fill_rect(x-w/2+3,y-h+3,w-6,h/2,rgba565(rainbow(i*1.7f+t*.4f)));
+        r.fill_rect(x-w/2+3,y-5,6,4,0xff784dff);r.fill_rect(x+w/2-9,y-5,6,4,0xff784dff);
+    }
+    int x=640+int(170*wave(t*1.3f));
+    r.fill_triangle(x,548,x-96,641,x+96,641,0x23dbdfff);
+    r.fill_rect(x-77,605,154,35,0x17273bff);r.fill_rect(x-61,610,122,17,0x93f8f6ff);
+    r.fill_rect(x-83,631,33,12,0xffa148ff);r.fill_rect(x+50,631,33,12,0xffa148ff);
+    r.fill_rect(0,0,W,70,0x080f20ff);
+    label(r,28,15,"NEON CIRCUIT",0x36f4e3ff,4);
+    char score[80];std::snprintf(score,sizeof score,"SCORE %06d   LAP %d/3",int(t*1250),1+int(t/4)%3);
+    label(r,805,23,score,0xffd18aff,3);
+    label(r,30,666,"ATTRACT MODE / AUTO DRIVE",0xeaf9ffff,2);
+    label(r,980,666,"BOOST",0xffd18aff,3);
+    r.rect(1090,661,150,22,0xffd18aff);r.fill_rect(1093,664,35+int(105*(.5f+.5f*wave(t*2))),16,0xffa148ff);
+}
+
 void captions(Ink d,int chapter,float local){
-    const char* names[]={"01 / GENESIS","02 / PRISM","03 / HYPERSPACE","04 / IMPOSSIBLE CUBE","05 / KALEIDOSCOPE","06 / APOTHEOSIS"};
+    const char* names[]={"01 / GENESIS","02 / RASTA RAMPAGE","03 / TYPE GALLERY","04 / PRISM","05 / POCKET GUI","06 / HYPERSPACE","07 / NEON CIRCUIT","08 / IMPOSSIBLE CUBE","09 / KALEIDOSCOPE","10 / APOTHEOSIS"};
     TextDisplay surface(d.p);Rasta text(surface);
     text.text(27,21,"S P E C T A C L E",0xd1e8ffff,font_system,2);
     text.text(27,48,"RAITH  /  RASTA  /  KEHMRA",0x8795b9ff,font_system,1);
@@ -274,6 +434,22 @@ void scene(Ink d,uint16_t key,int chapter,float t){
         sprite(d,key,640,350,560+30*wave(t*1.25f),.08f*wave(t*.85f));break;
     }}
 }
+
+alignas(16) uint16_t outgoing[W*H];
+bool drawChapter(Spectacle& original,int chapter,float local,uint16_t* output){
+    const int order[]={0,6,7,1,8,2,9,3,4,5};
+    int kind=order[chapter];Ink ink{output};
+    if(kind==6){rampage(ink,local);return true;}
+    if(kind==7){typography(ink,local);return true;}
+    if(kind==8){guiScene(ink,local);return true;}
+    if(kind==9){arcade(ink,local);return true;}
+    float t=chapter*chapter_seconds+local;
+    Spectacle::FrameInfo info{};
+    if(!original.frame(t,artwork,nullptr,nullptr,nullptr,&info))return false;
+    scene(ink,info.background,kind,t);
+    captions(ink,chapter,local);
+    return true;
+}
 }
 bool frame(Spectacle& original,double seconds,uint16_t* output){
     if(!output||!std::isfinite(seconds)||seconds<0)return false;
@@ -281,14 +457,19 @@ bool frame(Spectacle& original,double seconds,uint16_t* output){
     float t=float(std::fmod(seconds,double(duration)));
     int chapter=std::min(chapters-1,int(t/chapter_seconds));
     float local=t-chapter*chapter_seconds;
-    Spectacle::FrameInfo info{};
-    if(!original.frame(t,artwork,nullptr,nullptr,nullptr,&info))return false;
-    Ink ink{output};
-    scene(ink,info.background,chapter,t);
-    // Gentle, continuous dip at chapter boundaries. No strobe or white flashes.
-    float fade=smooth(local/.85f)*smooth((chapter_seconds-local)/.85f);
-    if(fade<1){int k=int(256*fade);for(int i=0;i<W*H;++i)output[i]=blend(rgb(4,4,13),output[i],k);}
-    captions(ink,chapter,local);
+    if(!drawChapter(original,chapter,local,output))return false;
+    // Alternating hard cuts and sharp diagonal wipes; no blank frame or strobe.
+    if(chapter%3!=2&&local<.62f){
+        int previous=(chapter+chapters-1)%chapters;
+        if(!drawChapter(original,previous,chapter_seconds-.001f,outgoing))return false;
+        float p=smooth(local/.62f);
+        for(int y=0;y<H;++y){
+            int edge=std::clamp(int(p*(W+360)-360+float(y)*360/H),0,W);
+            auto* dst=output+y*W;auto* old=outgoing+y*W;
+            std::copy(old+edge,old+W,dst+edge);
+            if(edge>0&&edge<W)for(int x=std::max(0,edge-3);x<std::min(W,edge+3);++x)dst[x]=rgb(230,192,99);
+        }
+    }
     return true;
 }
 }
