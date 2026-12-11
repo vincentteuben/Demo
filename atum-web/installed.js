@@ -13,7 +13,14 @@ async function unpackPackage(bytes,m){
     await verify(app,m.app_bytes,m.app_sha256,"Spectacle");
     return {burner,raith,app};
 }
-function openPackageDB(idb,write=false){
+async function openPackageDB(idb,write=false){
+    // Avoid even a provisional database creation on normal cold startup.
+    // Older hosts without databases() retain the aborted-upgrade guard.
+    if(!write&&typeof idb.databases==="function"){
+        const databases=await idb.databases();
+        if(!databases.some(d=>d.name===DB&&d.version>=1))
+            throw Error("Package not installed");
+    }
     return new Promise((resolve,reject)=>{
         const req=idb.open(DB,1);let absent=false,blocked=false;
         req.onupgradeneeded=()=>{
