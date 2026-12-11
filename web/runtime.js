@@ -16,7 +16,7 @@ async function bootSpectacle(bytes){
   if(i.kind!=="function"||typeof imports[i.module]?.[i.name]!=="function")throw Error("Unsupported WASM import "+i.module+"."+i.name);
  }
  e=(await WebAssembly.instantiate(mod,imports)).exports;
- for(const n of ["demo_width","demo_height","demo_pixels","demo_init","demo_frame"])if(typeof e[n]!=="function")throw Error("Missing export "+n);
+ for(const n of ["demo_width","demo_height","demo_pixels","demo_init","demo_frame","demo_original_frame","demo_duration","demo_chapter"])if(typeof e[n]!=="function")throw Error("Missing export "+n);
  if(!(e.memory instanceof WebAssembly.Memory))throw Error("Missing memory");
  if(typeof e._initialize==="function")e._initialize();else throw Error("Missing reactor initializer");
  if(e.demo_width()!==1280||e.demo_height()!==720||e.demo_init()!==0)throw Error("Spectacle init failed");

@@ -44,3 +44,12 @@ The crown title uses KEHMRA's scalable Roboto vector text API; the subtitle demo
 ## WebAssembly / iPad
 
 Run `bash web/build.sh` with Emscripten 3.1.64 activated. The build reuses the original Spectacle C++ implementation and pinned RAITH, RASTA and KEHMRA libraries; no upstream changes or GPU-driver replacement. The 1280×720 RGB565 RAITH framebuffer is the only source of displayed pixels. Canvas performs presentation only. This is a separate statically linked Demo application, not an extension of the installed ATUM RAITH Micro ABI. CI checks deterministic animated frames before publishing the WASM and self-contained HTML to the [spectacle-web release](https://github.com/vincentteuben/Demo/releases/tag/spectacle-web).
+
+
+### SPECTACLE / Six-chapter demoscene show
+
+The new web build is a 72-second looping show, exclusively composed in C++ inside Demo: Genesis (orbital halos), Prism (mirrored vector artwork), Hyperspace (perspective tunnel), Impossible Cube (perspective-correct texture-mapped 3D cube), Kaleidoscope (seven rotating satellites), and Apotheosis (radial finale). The original animated Bézier paths and gradients are rendered by KEHMRA each frame, then used as a texture by the Demo-local compositor. RASTA draws the captions. The existing RAITH Framebuffer receives the final 1280×720 RGB565 pixels; JavaScript only presents them. No upstream repository changes, GPU reinstall, networking, audio or strobe effects.
+
+The web UI offers chapter selection, pause, reset, speed, and the original demo. The original C++ renderer is unchanged; CI compares its three reference frames bit-for-bit against the successful iPad build and tests motion, color diversity, determinism and looping in every chapter. The original release remains available separately with its original SHA.
+
+The new rolling release is [spectacle-show](https://github.com/vincentteuben/Demo/releases/tag/spectacle-show). The old [spectacle-web](https://github.com/vincentteuben/Demo/releases/tag/spectacle-web) is not overwritten. Desktop and TAB5 targets remain unchanged; the six-chapter show has not yet been profiled on TAB5.

@@ -33,6 +33,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view spectacle-web >/dev/null 2>&1 || gh release create spectacle-web --target "$GITHUB_SHA" --title "Organic Spectacle WebAssembly" --prerelease --notes "Original C++ Demo using pinned RAITH, RASTA and KEHMRA."
-          gh release upload spectacle-web build-web/spectacle.wasm build-web/spectacle.html build-web/manifest.json --clobber
-          gh release edit spectacle-web --notes "Built and tested from $GITHUB_SHA. Canvas is only the RGB565 presenter."
+          gh release view spectacle-show >/dev/null 2>&1 || gh release create spectacle-show --target "$GITHUB_SHA" --title "SPECTACLE / Six-chapter demoscene" --prerelease --notes "Original C++ Demo using pinned RAITH, RASTA and KEHMRA."
+          gh release upload spectacle-show build-web/spectacle.wasm build-web/spectacle.html build-web/manifest.json --clobber
+          gh release edit spectacle-show --notes "Built and tested from $GITHUB_SHA. Canvas is only the RGB565 presenter."

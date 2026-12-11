@@ -1,9 +1,10 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RAITH · Organic Spectacle</title>
+<title>RAITH · SPECTACLE / 6 chapters</title>
 <div style="background:#080510;color:white;border-radius:12px;overflow:hidden;font:14px system-ui">
 <canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
 <div style="padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
 <button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
+<label>Chapter <select id="chapter"><option value="0">01 Genesis</option><option value="1">02 Prism</option><option value="2">03 Hyperspace</option><option value="3">04 Impossible Cube</option><option value="4">05 Kaleidoscope</option><option value="5">06 Apotheosis</option><option value="original">Original</option></select></label>
 <label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1"></label>
 <span id="status">Booting RAITH WASM...</span></div></div>
 <script>
@@ -13,19 +14,20 @@ __RUNTIME__
  try{
  const e=await bootSpectacle(Uint8Array.from(atob("__PAYLOAD__"),c=>c.charCodeAt(0)));
  const ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(1280,720);
- let t=0,last=performance.now(),stamp=last,count=0,playing=true,speed=1;
- const pause=document.getElementById("pause"),reset=document.getElementById("reset");
+ let t=0,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+ const pause=document.getElementById("pause"),reset=document.getElementById("reset"),chapter=document.getElementById("chapter");
+ chapter.onchange=()=>{original=chapter.value==="original";t=original?0:12*Number(chapter.value)+1;render()};
  pause.disabled=reset.disabled=false;
  pause.onclick=()=>{playing=!playing;pause.textContent=playing?"Pause":"Play"};
  reset.onclick=()=>{t=0;render()};
  document.getElementById("speed").oninput=ev=>speed=Number(ev.target.value);
  function render(){
-  if(e.demo_frame(t)!==0)throw Error("C++ frame failed");
+  if((original?e.demo_original_frame(t):e.demo_frame(t))!==0)throw Error("C++ frame failed");
   const p=new Uint8Array(e.memory.buffer,e.demo_pixels(),1843200),o=img.data;
   for(let i=0;i<921600;i++){const v=p[i*2]*256+p[i*2+1];o[i*4]=(v>>11)*255/31;o[i*4+1]=((v>>5)&63)*255/63;o[i*4+2]=(v&31)*255/31;o[i*4+3]=255}
   ctx.putImageData(img,0,0);cv.style.display="block";count++;
  }
- function tick(now){try{let dt=Math.min(.1,(now-last)/1000);last=now;if(playing){t=(t+dt*speed)%86400;render()}if(now-stamp>=1000){status.textContent="RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"paused")+" · 1280×720 RGB565";stamp=now;count=0}requestAnimationFrame(tick)}catch(err){status.textContent=String(err)}}
+ function tick(now){try{let dt=Math.min(.1,(now-last)/1000);last=now;if(playing){t=(t+dt*speed)%(original?86400:e.demo_duration());render();if(!original)chapter.value=String(e.demo_chapter(t))}if(now-stamp>=1000){status.textContent="RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"paused")+" · 1280×720 RGB565";stamp=now;count=0}requestAnimationFrame(tick)}catch(err){status.textContent=String(err)}}
  render();status.textContent="RAITH · framebuffer active";requestAnimationFrame(tick);
  }catch(err){status.textContent="FAIL: "+err.message}
 })();
