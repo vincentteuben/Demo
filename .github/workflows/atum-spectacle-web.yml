@@ -1,0 +1,50 @@
+name: ATUM RAITH Spectacle web
+on:
+  push:
+    branches: [main]
+    paths: ['atum-web/**','src/spectacle.cpp','src/spectacle.h','src/color_logo_svg.h','web/show.cpp','web/show.h','.github/workflows/atum-spectacle-web.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: atum-spectacle-web
+  cancel-in-progress: true
+jobs:
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Install pinned Emscripten
+        run: |
+          git clone --depth 1 --branch 3.1.64 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 3.1.64
+          "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.64
+      - name: Build all three modules and verify all ten chapters
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          bash atum-web/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ATUM-RAITH-SPECTACLE-web
+          path: build-atum-web/dist/
+      - name: Publish only tested distribution
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pub="$RUNNER_TEMP/atum-publish"
+          if git ls-remote --exit-code --heads origin atum-dist >/dev/null; then
+            git fetch origin atum-dist
+            git worktree add --detach "$pub" FETCH_HEAD
+          else
+            git worktree add --detach "$pub" HEAD
+            git -C "$pub" switch --orphan atum-dist
+          fi
+          git -C "$pub" rm -rf --ignore-unmatch .
+          cp -a build-atum-web/dist/. "$pub/"
+          git -C "$pub" add -A
+          if ! git -C "$pub" diff --cached --quiet; then git -C "$pub" commit -m "Verified ATUM distribution from $GITHUB_SHA"; fi
+          git -C "$pub" push origin HEAD:refs/heads/atum-dist

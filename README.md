@@ -4,7 +4,7 @@
 
 **`Boot github.com/vincentteuben/Demo`**
 
-Start with [llms.txt](llms.txt) and the official [boot launcher](boot.html). It loads the CI-tested ten-chapter SPECTACLE build, with optional explicit local caching of the verified WASM for subsequent boots. No changes to the installed RAITH Micro GPU or ATUM. The new cross-chat boot acceptance is still to be tested on-device.
+Start with [llms.txt](llms.txt). The new ATUM distribution is published after CI passes on [atum-dist](https://github.com/vincentteuben/Demo/tree/atum-dist). The three modules are independent: ATUM validates and boots RAITH from persistent storage, RAITH receives actual frames from the separate Spectacle application, and the host presents only the RAITH framebuffer. The old boot.html remains a legacy standalone demo. Real-host persistence, interactive handoff and playback require acceptance.
 
 
 Integration demo of RAITH (display), RASTA (raster primitives) and KEHMRA (vector graphics). The organic spectacle animates the original color SVG, including its cubic control points and linear/radial gradients, at 1280x720.
@@ -60,7 +60,20 @@ Other targets remain available: `tab5` (original bounce), `tab5_transfer`, `tab5
 
 The crown title uses KEHMRA's scalable Roboto vector text API; the subtitle demonstrates RASTA's original bitmap font.
 
-## WebAssembly / iPad
+## ATUM / iPad + LLM
+
+On iPad, clone/pull with Working Copy, select the directory in a-Shell,
+run `sh build.sh`, then open http://localhost:8080. This serves the
+CI-built, SHA-256-checked self-contained distribution (Emscripten is not
+required on iPad). Click Install & play, then reload and Boot stored.
+On a cold LLM host, use the exact generated launcher from atum-dist.
+The app may be installed by explicit download, raw file, or verified gzip
+packet batches. If the host cannot execute the exact launcher or persist
+storage, report failure; never substitute a direct demo or simulated pixels.
+`bash atum-web/build.sh` builds and verifies the three separate modules on a
+desktop with Emscripten and native Clang installed.
+
+## WebAssembly / iPad — legacy standalone
 
 Run `bash web/build.sh` with Emscripten 3.1.64 activated. The build reuses the original Spectacle C++ implementation and pinned RAITH, RASTA and KEHMRA libraries; no upstream changes or GPU-driver replacement. The 1280×720 RGB565 RAITH framebuffer is the only source of displayed pixels. Canvas performs presentation only. This is a separate statically linked Demo application, not an extension of the installed ATUM RAITH Micro ABI. CI checks deterministic animated frames before publishing the WASM and self-contained HTML to the [spectacle-web release](https://github.com/vincentteuben/Demo/releases/tag/spectacle-web).
 

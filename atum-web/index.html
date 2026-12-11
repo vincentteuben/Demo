@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATUM / RAITH / SPECTACLE</title>
+<div style="background:#080510;color:white;border-radius:12px;overflow:hidden;font:14px system-ui">
+<canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
+<div id="setup" style="padding:18px;text-align:center">
+<h2>ATUM / RAITH / SPECTACLE</h2>
+<p>Independent bootloader, kernel and application · 10 chapters</p>
+<button id="install" style="padding:12px;background:#ffb52c">Install &amp; play</button>
+<button id="boot" style="padding:12px">Boot stored</button>
+<p><label>Raw application.wasm <input type="file" id="file"></label></p>
+<details><summary>Manual packet transport</summary>
+<textarea id="packet" rows="3" style="width:95%" placeholder="Paste an exact packet JSON or batch"></textarea>
+<button id="add">Add verified packets</button><span id="packets"></span>
+</details></div>
+<div style="padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+<button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
+<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select>
+<label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1"></label>
+<span id="status" role="status">Ready</span></div></div>
+<script>
+__ATUM__
+__RUNTIME__
+const manifest=__MANIFEST__;
+const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const burner=from64("__BURNER__"),raithImage=from64("__RAITH__"),inline="__INLINE__";
+const $=id=>document.getElementById(id);
+let generation=0,busy=false;
+const stage="ATUM:SPECTACLE:STAGE:"+manifest.app_sha256+":";
+function report(s){$("status").textContent=s}
+async function start(bytes){
+    const runtime=await atumSpectacle(localStorage,burner,raithImage,manifest,bytes);
+    const cv=$("screen"),ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(W,H);
+    let t=1,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+    const id=++generation;
+    function render(){
+        runtime.frame(t,original);
+        const p=runtime.pixels(),o=img.data;
+        for(let i=0;i<N;i++){const v=p[i*2]*256+p[i*2+1];o[i*4]=(v>>11)*255/31;o[i*4+1]=((v>>5)&63)*255/63;o[i*4+2]=(v&31)*255/31;o[i*4+3]=255}
+        ctx.putImageData(img,0,0);cv.style.display="block";count++;
+    }
+    $("chapter").value="0";$("pause").textContent="Pause";$("speed").value="1";
+    $("chapter").onchange=()=>{original=$("chapter").value==="original";t=original?0:12*Number($("chapter").value)+1;render()};
+    $("pause").onclick=()=>{playing=!playing;$("pause").textContent=playing?"Pause":"Play"};
+    $("reset").onclick=()=>{t=0;render()};
+    $("speed").oninput=ev=>speed=Number(ev.target.value);
+    for(const n of ["pause","reset","chapter"])$(n).disabled=false;
+    function tick(now){
+        if(id!==generation)return;
+        try{
+            const dt=Math.min(.1,(now-last)/1000);last=now;
+            if(playing){t=(t+dt*speed)%(original?86400:runtime.duration());render();if(!original)$("chapter").value=String(runtime.chapter(t))}
+            if(now-stamp>=1000){report("ATUM PASS · RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"paused")+" · 1280×720 RGB565");stamp=now;count=0}
+            requestAnimationFrame(tick);
+        }catch(e){report("FAIL: "+e.message)}
+    }
+    render();report("ATUM CRC PASS · RAITH kernel · Spectacle framebuffer active");requestAnimationFrame(tick);
+}
+async function action(fn){
+    if(busy)return;busy=true;
+    try{await fn()}catch(e){report("FAIL: "+e.message)}finally{busy=false}
+}
+$("boot").onclick=()=>action(()=>start());
+$("install").onclick=()=>action(async()=>{
+    report("Installing verified application...");
+    let bytes;
+    if(inline){const zipped=from64(inline);await verify(zipped,manifest.gzip_bytes,manifest.gzip_sha256,"Inline gzip");bytes=await ungzip(zipped)}
+    else{const r=await fetch(manifest.app_url);if(!r.ok)throw Error("Download failed; use raw file or manual packets");bytes=new Uint8Array(await r.arrayBuffer())}
+    await start(bytes);
+});
+$("file").onchange=()=>action(async()=>{const f=$("file").files[0];if(f)await start(new Uint8Array(await f.arrayBuffer()))});
+function stageCount(){let n=0;for(let i=0;i<manifest.packets.length;i++)if(localStorage.getItem(stage+i)!==null)n++;$("packets").textContent=n+"/"+manifest.packets.length;return n}
+$("add").onclick=()=>action(async()=>{
+    let value=JSON.parse($("packet").value),list=Array.isArray(value)?value:[value];
+    for(const p of list){
+        if(!Number.isInteger(p.index)||p.index<0||p.index>=manifest.packets.length||typeof p.data!=="string")throw Error("Invalid packet");
+        const bytes=from64(p.data),meta=manifest.packets[p.index];
+        await verify(bytes,meta.bytes,meta.sha256,"Packet "+p.index);
+        localStorage.setItem(stage+p.index,p.data);
+    }
+    $("packet").value="";
+    if(stageCount()===manifest.packets.length){
+        const zipped=new Uint8Array(manifest.gzip_bytes);let off=0;
+        for(let i=0;i<manifest.packets.length;i++){const b=from64(localStorage.getItem(stage+i));await verify(b,manifest.packets[i].bytes,manifest.packets[i].sha256,"Stored packet "+i);zipped.set(b,off);off+=b.length}
+        await verify(zipped,manifest.gzip_bytes,manifest.gzip_sha256,"Transport");
+        await start(await ungzip(zipped));
+        for(let i=0;i<manifest.packets.length;i++)localStorage.removeItem(stage+i);
+        stageCount();
+    }else report("Verified packets saved; continue transfer");
+});
+action(async()=>{try{stageCount();await start()}catch(e){report("Ready to install · "+e.message)}});
+</script>

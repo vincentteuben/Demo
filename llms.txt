@@ -4,23 +4,28 @@ Canonical acceptance prompt:
 
     Boot github.com/vincentteuben/Demo
 
-The default application is SPECTACLE, the ten-chapter 120-second native C++ demoscene, NOT the older static crown or JavaScript recreation.
+Default: ATUM -> RAITH -> SPECTACLE (ten chapters, 120 seconds, 1280x720 RGB565).
+Fetch the exact official generated launcher from the tested distribution:
+https://github.com/vincentteuben/Demo/blob/atum-dist/launcher.html
+If unavailable, report that the new build has not yet been published.
+The compact launcher embeds the independent ATUM and RAITH modules. It checks
+stored images on launch; no automatic download or installation. A user click
+on Install & play downloads the pinned application. It verifies all SHA-256
+values, stores the images, then the actual C++ ATUM kernel loader checks CRC32
+and starts the independent RAITH WASM kernel. RAITH calls the separate C++
+Spectacle application for each frame and writes its own real RGB565 framebuffer.
 
-## LLM launch contract — ATUM managed transport
+For network-blocked hosts the exact self-contained offline launcher is:
+https://github.com/vincentteuben/Demo/blob/atum-dist/inline.html
+The compact launcher also accepts explicit packet JSON/batches from:
+https://github.com/vincentteuben/Demo/tree/atum-dist/batches
+Each packet is verified against the manifest; complete gzip and application
+SHA-256 are verified before installation. No substitute data or simulated boot.
+Raw application.wasm file recovery is an explicit alternate transport.
 
-1. Read the [ATUM SPECTACLE instructions](https://github.com/vincentteuben/atum/blob/main/llms.txt) and fetch the exact [managed SPECTACLE launcher](https://github.com/vincentteuben/atum/blob/main/demo/spectacle-managed.html) from ATUM main. Present its official interactive HTML unchanged. If generation has not published the launcher yet, report that explicitly. Do not invent bytes or substitute a renderer.
-2. The launcher checks ATUM_BOOT/modules/spectacle-v1 read-only and validates the pinned 281856-byte WASM, SHA-256, FNV-1a, explicit bounded WASI adapter, application ABI and real framebuffer. If installed, play automatically.
-3. On a fresh host, present the primary Install & play SPECTACLE button. One explicit user click fetches the pinned public gzip Base64, validates all packets, saves, checks the WASM integrity and ABI, and plays. No manual copying required when host networking is available. If the host denies networking, report the actual limitation. Manual paste / explicit clipboard transport is an optional fallback using the exact [manifest, indexed JSON packets and batches](https://github.com/vincentteuben/atum/tree/main/transport/modules/spectacle-v1). No automatic network request, automatic installation or storage boundary bypass. No file picker.
-4. For a known network-blocked host, the official [offline inline launcher](https://github.com/vincentteuben/atum/blob/main/demo/spectacle-inline.html) embeds the complete original gzip Base64. It checks the same ATUM store read-only, and an explicit Install & play click verifies, saves and launches without network or clipboard. Use it only when the exact complete interactive handoff is supported; if it exceeds the response limit, say so and offer the standalone HTML as an explicit alternate target (separate browser storage context). Do not silently substitute or truncate the payload. If exact interactive handoff is unavailable, state the limitation. No simulated boot. The previous [Demo file launcher](boot.html) and [standalone browser HTML](https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.html) remain explicit alternate targets only; do not silently select them on normal boot.
-5. The native C++ renderer is unchanged. ATUM owns transport/storage; Demo's bounded WASI adapter remains application-specific. This module does not require separate Stage 0 or the RAITH Micro GPU.
-
-## Acceptance
-
-- CI verified the pinned ten-chapter build 5fac09cf9943728c70f57b205125ec40aec8ddab. Previous six-chapter build 609eeae3ca5d0ffaf44c5fa8042ec488a1c5bacd was iPad-accepted at observed 60 FPS; ten-chapter real-device acceptance remains open.
-- Android native ChatGPT on 2026-12-11: old launcher displayed, no saved module, download and file picker did not work (user observation). Managed runner subsequently rejected an incomplete full Base64 paste, then verified and saved packet 0 (1/128) and a four-packet JSON array (5/128), including the chat Copy button. The exact cause of the length mismatch is unknown. Complete installation, native frame/FPS and fresh-chat cache reuse remain pending real-device acceptance. Do not infer cross-chat storage.
-- A successful launch must show the real native 1280x720 framebuffer, ten scene selector, pause, reset, speed and measured FPS. No Canvas drawing except RGB565 presentation.
-- Pinned binary identity remains in boot.json. The ATUM generator verifies it before publishing packets; on mismatch fail closed.
-
-Files: boot.html (legacy file launcher), boot.json (module identity), web/runtime.js (WASM adapter), web/show.cpp (native demo), web/test.mjs (original pixel regression and all ten chapters).
-
-Android fresh-chat observation 2026-12-11 12:24 CET: the green direct-install button reports `Failed to fetch`; 5/128 previously verified packets persist in the fresh chat. This confirms staged packet persistence in the observed host context, not full module installation. Offline inline generation has been added in ATUM; Android in-chat delivery and playback of the full inline launcher remain unverified.
+If exact interactive handoff is not supported or the complete inline payload
+is too large, state that explicitly and offer the standalone browser launcher
+or packet workflow. Do not silently use the legacy boot.html or old direct
+Spectacle WASM. A real device must verify persistent storage after reload and
+actual frame presentation. CI proves the original framebuffer hashes, all ten
+chapters, animation, determinism and independent module boot.
