@@ -4,21 +4,21 @@ Canonical acceptance prompt:
 
     Boot github.com/vincentteuben/Demo
 
-The requested default application is SPECTACLE, the ten-chapter 120-second native C++ demoscene, NOT the older static crown or JavaScript recreation.
+The default application is SPECTACLE, the ten-chapter 120-second native C++ demoscene, NOT the older static crown or JavaScript recreation.
 
-## LLM launch contract
+## LLM launch contract — ATUM managed transport
 
-1. Read this file, then fetch the exact [boot.html](https://github.com/vincentteuben/Demo/blob/main/boot.html) and [boot.json](https://github.com/vincentteuben/Demo/blob/main/boot.json) from main. Present the official launcher unchanged in the available supported interactive HTML host. If that host supports direct file-to-preview handoff, prefer it. Otherwise embed the HTML/JS verbatim. No extra build, substitute renderer, invented payload, or external runtime fetch.
-2. The launcher checks its own same-origin Demo module store read-only, without creating it. If the exact saved binary is present it verifies SHA-256 and length, checks exports, initializes C++, presents the real RGB565 framebuffer and plays automatically.
-3. On first boot or if the store is absent/inaccessible, present this direct [official WASM download](https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.wasm). Use the launcher's unrestricted file picker (no accept attribute: iPadOS previously disabled .wasm selection when filtered). Select the official file. Optionally tick Remember verified module for future boots before selecting it; only this explicit opt-in permits storing the verified public binary. No other user data is stored.
-4. If exact interactive embedding is unavailable, link the launcher source and the [standalone HTML download](https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.html), explicitly requiring a compatible browser for the latter. Never claim boot succeeded unless a frame was actually presented. Do not circumvent storage or sandbox boundaries.
-5. The installed RAITH Micro GPU and ATUM stage0 are not required for this application. The original C++ renderer, RASTA captions, Demo compositor and RAITH framebuffer are statically linked in the same WASM module. The module has a bounded WASI host adapter, not the zero-import ATUM Micro ABI. This is a Demo-owned launcher, not a change to ATUM, RAITH or KEHMRA.
+1. Read the [ATUM SPECTACLE instructions](https://github.com/vincentteuben/atum/blob/main/llms.txt) and fetch the exact [managed SPECTACLE launcher](https://github.com/vincentteuben/atum/blob/main/demo/spectacle-managed.html) from ATUM main. Present its official interactive HTML unchanged. If generation has not published the launcher yet, report that explicitly. Do not invent bytes or substitute a renderer.
+2. The launcher checks ATUM_BOOT/modules/spectacle-v1 read-only and validates the pinned 281856-byte WASM, SHA-256, FNV-1a, explicit bounded WASI adapter, application ABI and real framebuffer. If installed, play automatically.
+3. On a fresh host, use the launcher's manual paste / explicit clipboard path. Fetch the exact [transfer manifest and indexed JSON packets](https://github.com/vincentteuben/atum/tree/main/transport/modules/spectacle-v1), or the [original gzip Base64](https://github.com/vincentteuben/atum/blob/main/payload/spectacle.gzip.b64). On request for a packet fetch the exact file and present it unchanged for copying. The user explicitly verifies/saves packets and installs the completed module; progress is resumable in the same accessible host storage. No file picker, download, app network, automatic installation or storage boundary bypass.
+4. If exact interactive handoff or exact packet text is unavailable, state the limitation. No simulated boot. The previous [Demo file launcher](boot.html) and [standalone browser HTML](https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.html) remain explicit alternate targets only; do not silently select them on normal boot.
+5. The native C++ renderer is unchanged. ATUM owns transport/storage; Demo's bounded WASI adapter remains application-specific. This module does not require separate Stage 0 or the RAITH Micro GPU.
 
 ## Acceptance
 
-- CI verified the new pinned ten-chapter build 5fac09cf9943728c70f57b205125ec40aec8ddab. Previous six-chapter build 609eeae3ca5d0ffaf44c5fa8042ec488a1c5bacd was iPad-accepted at observed 60 FPS; new build on-device FPS and visuals remain to be tested.
-- The new boot launcher and its cache reuse across fresh chats are separate acceptance tests; cross-chat storage is host/origin-dependent and must not be assumed.
+- CI verified the pinned ten-chapter build 5fac09cf9943728c70f57b205125ec40aec8ddab. Previous six-chapter build 609eeae3ca5d0ffaf44c5fa8042ec488a1c5bacd was iPad-accepted at observed 60 FPS; ten-chapter real-device acceptance remains open.
+- Android native ChatGPT on 2026-12-11: old launcher displayed, no saved module, download and file picker did not work (user observation). New chunked installation and fresh-chat cache reuse are pending real-device acceptance. Do not infer cross-chat storage.
 - A successful launch must show the real native 1280x720 framebuffer, ten scene selector, pause, reset, speed and measured FPS. No Canvas drawing except RGB565 presentation.
-- For future versions update boot.json and the launcher PIN together after release and test verification. The pinned release is the source of truth; on hash mismatch fail closed.
+- Pinned binary identity remains in boot.json. The ATUM generator verifies it before publishing packets; on mismatch fail closed.
 
-Files: boot.html (complete launcher), boot.json (module identity), web/runtime.js (WASM adapter), web/show.cpp (native demo), web/test.mjs (original pixel regression and all ten chapters).
+Files: boot.html (legacy file launcher), boot.json (module identity), web/runtime.js (WASM adapter), web/show.cpp (native demo), web/test.mjs (original pixel regression and all ten chapters).
