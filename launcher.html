@@ -1,0 +1,255 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATUM / RAITH / SPECTACLE</title>
+<div style="background:#080510;color:white;border-radius:12px;overflow:hidden;font:14px system-ui">
+<canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
+<div id="setup" style="padding:18px;text-align:center">
+<h2>ATUM / RAITH / SPECTACLE</h2>
+<p>Independent bootloader, kernel and application · 10 chapters</p>
+<button id="install" style="padding:12px;background:#ffb52c">Install &amp; play</button>
+<button id="boot" style="padding:12px">Boot stored</button>
+<p><label>Raw application.wasm <input type="file" id="file"></label></p>
+<details><summary>Manual packet transport</summary>
+<textarea id="packet" rows="3" style="width:95%" placeholder="Paste an exact packet JSON or batch"></textarea>
+<button id="add">Add verified packets</button><span id="packets"></span>
+</details></div>
+<div style="padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+<button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
+<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select>
+<label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1"></label>
+<span id="status" role="status">Ready</span></div></div>
+<script>
+// Generic synchronous browser target. No application knowledge or network access.
+function atumStore(storage, name) {
+    const CAP=1024*1024, PAGE=4096, cache=new Map();
+    const key=p=>name+":"+p;
+    let available=false;
+    try {
+        const k=name+":probe";
+        storage.setItem(k,"1"); available=storage.getItem(k)==="1"; storage.removeItem(k);
+    } catch(_) {}
+    function page(p) {
+        if(cache.has(p)) return cache.get(p);
+        const s=storage.getItem(key(p));
+        const a=s===null?new Uint8Array(PAGE):Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+        if(a.length!==PAGE) throw Error("Invalid storage page");
+        cache.set(p,a);return a;
+    }
+    function commit(p,a) {
+        storage.setItem(key(p),btoa(String.fromCharCode(...a)));
+        cache.set(p,a);
+    }
+    return {
+        capacity:()=>available?CAP:0,
+        read(a) { try{return available&&a>=0&&a<CAP?page(a>>>12)[a%PAGE]:-1}catch(_){return -1} },
+        write(a,v) {
+            if(!available||a<0||a>=CAP||v<0||v>255)return 0;
+            try {const p=a>>>12,n=page(p).slice();n[a%PAGE]=v;commit(p,n);return 1}catch(_){return 0}
+        },
+        // Explicit host-side installer; same persistent address space. Not a
+        // new Bootloader method. Page batching avoids one storage flush per byte.
+        install(address,bytes) {
+            if(!available||!Number.isInteger(address)||address<0||address>CAP||bytes.length>CAP-address)return false;
+            try {
+                for(let i=0;i<bytes.length;) {
+                    const a=address+i,p=a>>>12,off=a%PAGE,n=page(p).slice();
+                    const count=Math.min(PAGE-off,bytes.length-i);
+                    n.set(bytes.subarray(i,i+count),off);commit(p,n);i+=count;
+                }
+                return true;
+            }catch(_){return false}
+        }
+    };
+}
+function atumBootloader(wasm, store, invoke) {
+    let e, loaded=null;
+    const run=invoke||function(bytes) {
+        const module=new WebAssembly.Module(bytes);
+        if(WebAssembly.Module.imports(module).length)throw Error("Kernel imports require an explicit host adapter");
+        const instance=new WebAssembly.Instance(module,{});
+        if(typeof instance.exports.kernel!=="function")throw Error("Missing kernel entry");
+        return {result:instance.exports.kernel(),instance};
+    };
+    const imports={atum:{
+        capacity:store.capacity,
+        read:store.read,
+        write:store.write,
+        execute(ptr,size,resultPtr) {
+            try {
+                const bytes=new Uint8Array(e.memory.buffer,ptr,size).slice();
+                const outcome=run(bytes);
+                if(!Number.isInteger(outcome.result)||outcome.result<-2147483648||outcome.result>2147483647)return 0;
+                new DataView(e.memory.buffer).setInt32(resultPtr,outcome.result,true);
+                loaded=outcome.instance;return 1;
+            }catch(_){return 0}
+        }
+    }};
+    e=new WebAssembly.Instance(new WebAssembly.Module(wasm),imports).exports;
+    return {
+        tx:e.burner_tx, rx:e.burner_rx, capacity:e.burner_capacity,
+        write:e.burner_write, read:e.burner_read,
+        boot(address) {loaded=null;if(!e.burner_boot(address))return null;return {result:e.burner_result(),instance:loaded}}
+    };
+}
+
+// Browser application adapter. ATUM is generic and RAITH is a separate module.
+const RAITH_ADDRESS=256, APP_ADDRESS=65536, W=1280,H=720,N=W*H;
+async function sha256(bytes){
+    if(!globalThis.crypto?.subtle)throw Error("SHA-256 unavailable in this host");
+    return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function verify(bytes,size,hash,label){
+    if(bytes.length!==size||await sha256(bytes)!==hash)throw Error(label+" integrity check failed");
+}
+function bootApplication(bytes){
+    const mod=new WebAssembly.Module(bytes);
+    let e;
+    const dv=()=>new DataView(e.memory.buffer);
+    const wasi={
+        proc_exit:code=>{throw Error("WASM exit "+code)},
+        fd_write:(fd,iov,n,written)=>{let total=0;const v=dv();for(let i=0;i<n;i++)total+=v.getUint32(iov+i*8+4,true);v.setUint32(written,total,true);return 0},
+        fd_close:()=>8,fd_seek:()=>8,fd_read:()=>8,fd_fdstat_get:()=>8,
+        environ_sizes_get:(a,b)=>{dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0},
+        environ_get:()=>0,args_sizes_get:(a,b)=>{dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0},args_get:()=>0,
+        clock_time_get:(id,precision,p)=>{dv().setBigUint64(p,BigInt(Math.floor(performance.now()*1e6)),true);return 0}
+    };
+    const env={emscripten_notify_memory_growth:()=>{},emscripten_resize_heap:()=>0,abort:()=>{throw Error("WASM abort")}};
+    const imports={wasi_snapshot_preview1:wasi,env};
+    for(const i of WebAssembly.Module.imports(mod))
+        if(i.kind!=="function"||typeof imports[i.module]?.[i.name]!=="function")
+            throw Error("Unsupported application import "+i.module+"."+i.name);
+    e=new WebAssembly.Instance(mod,imports).exports;
+    for(const n of ["demo_width","demo_height","demo_pixels","demo_init","demo_frame","demo_original_frame","demo_duration","demo_chapter","_initialize"])
+        if(typeof e[n]!=="function")throw Error("Missing application export "+n);
+    if(!(e.memory instanceof WebAssembly.Memory))throw Error("Missing application memory");
+    e._initialize();
+    if(e.demo_width()!==W||e.demo_height()!==H||e.demo_init()!==0)throw Error("Spectacle init failed");
+    return e;
+}
+async function atumSpectacle(storage,burner,raithImage,manifest,installApp){
+    await verify(burner,manifest.burner_bytes,manifest.burner_sha256,"ATUM");
+    await verify(raithImage,manifest.raith_bytes,manifest.raith_sha256,"RAITH");
+    const store=atumStore(storage,"ATUM:SPECTACLE:"+manifest.app_sha256.slice(0,16));
+    if(!store.capacity())throw Error("Persistent storage unavailable");
+    if(RAITH_ADDRESS+raithImage.length>APP_ADDRESS||APP_ADDRESS+manifest.app_bytes>store.capacity())throw Error("Image exceeds storage");
+    if(installApp!==undefined){
+        await verify(installApp,manifest.app_bytes,manifest.app_sha256,"Application");
+        if(!store.install(RAITH_ADDRESS,raithImage)||!store.install(APP_ADDRESS,installApp))throw Error("Installation failed");
+    }
+    function read(address,size){
+        const bytes=new Uint8Array(size);
+        for(let i=0;i<size;i++){const value=store.read(address+i);if(value<0)throw Error("Persistent read failed");bytes[i]=value}
+        return bytes;
+    }
+    const savedRaith=read(RAITH_ADDRESS,manifest.raith_bytes),savedApp=read(APP_ADDRESS,manifest.app_bytes);
+    await verify(savedRaith,manifest.raith_bytes,manifest.raith_sha256,"Stored RAITH");
+    await verify(savedApp,manifest.app_bytes,manifest.app_sha256,"Stored application");
+    let instance,app=null,original=false,frames=0;
+    const invoke=bytes=>{
+        const mod=new WebAssembly.Module(bytes);
+        const imports=WebAssembly.Module.imports(mod);
+        if(imports.length!==1||imports[0].module!=="raith"||imports[0].name!=="render"||imports[0].kind!=="function")throw Error("Unexpected RAITH imports");
+        instance=new WebAssembly.Instance(mod,{raith:{render:(seconds,ptr,count)=>{
+            if(count!==N)return 1;
+            // Application is initialized only after ATUM has booted RAITH.
+            if(!app)app=bootApplication(savedApp);
+            if((original?app.demo_original_frame(seconds):app.demo_frame(seconds))!==0)return 1;
+            const source=new Uint16Array(app.memory.buffer,app.demo_pixels(),count);
+            new Uint16Array(instance.exports.memory.buffer,ptr,count).set(source);
+            return 0;
+        }}});
+        const e=instance.exports;
+        for(const n of ["kernel","raith_frame","raith_width","raith_height","raith_pixels"])
+            if(typeof e[n]!=="function")throw Error("Missing RAITH export "+n);
+        if(e.raith_width()!==W||e.raith_height()!==H)throw Error("RAITH resolution mismatch");
+        return {result:e.kernel(),instance};
+    };
+    const loader=atumBootloader(burner,store,invoke);
+    const boot=loader.boot(RAITH_ADDRESS);
+    if(!boot||boot.result!==0)throw Error("ATUM CRC / RAITH boot failed");
+    const e=boot.instance.exports;
+    return {
+        frame(t,useOriginal=false){
+            original=useOriginal;
+            if(e.raith_frame(t)!==0)throw Error("RAITH frame failed");
+            ++frames;
+        },
+        pixels:()=>new Uint8Array(e.memory.buffer,e.raith_pixels(),N*2),
+        duration:()=>app?app.demo_duration():120,
+        chapter:t=>app?app.demo_chapter(t):0,
+        frameCount:()=>frames
+    };
+}
+async function ungzip(bytes){
+    if(typeof DecompressionStream!=="function")throw Error("Gzip unsupported; use the raw application file");
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+
+const manifest={"source":"c6bc5d1a51109c4bfec29a817f1942f78237829a","atum":"d2ada88328e58b2dc6575d9a066e4eb950cc0cc9","raith":"9897424ded107034befc08753e9419e2845d12ac","app_bytes":281499,"app_sha256":"69f77f2c525e873cc9be2368d39c175423e4a64550f75d833aca7dc0fdacdd3a","burner_bytes":1154,"burner_sha256":"782bb01015814cb470a409f2ce4d219d0db32987cb3bac48bc7b742b80d87611","raith_bytes":532,"raith_sha256":"2b3ca415471341346b5c8c91f571df9b4951676926813e73295c89a80b7a6d58","gzip_bytes":96442,"gzip_sha256":"db3ef69dbbd81db7a77bc12caa6bc680929de130b283d7a34b1a792534595aa3","app_url":"https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/application.wasm","packets":[{"bytes":4096,"sha256":"d19b0e35b72d67fd8edd641044f65cf52f8ee110d62568226b0c9309d34fd858"},{"bytes":4096,"sha256":"5a69305daa7ef6929c2c7d0bd8d573556015457c1280dbbe7ce211efb8bbb732"},{"bytes":4096,"sha256":"d8526c72380285e427b7256377f51e8459a9a6661c2308899b0f9d6a4d4702d0"},{"bytes":4096,"sha256":"6051c5b73128cd885aa24f819a54c1f68c52e097b8e2e59c012dfa7f30ed37d7"},{"bytes":4096,"sha256":"c142f13b64926405013531760a03b1ea91e078d84544a40565bf78ef09c0fdd6"},{"bytes":4096,"sha256":"4d47a7762aa5e5c70185d795bbfc7ea29b230df703dee7d647473bee4efbce3c"},{"bytes":4096,"sha256":"4098479eaa310127ef3661c8fb6d49fc8ab7b16bbafcd915093545402701e936"},{"bytes":4096,"sha256":"8123272aa8aa37988a7374defd92f6528b6b42ec6aaa08f0fa9faca779d2884a"},{"bytes":4096,"sha256":"be276bb7c581c637e142a45bd74d457237a6f06a53611ac88e2b925ec76d97fd"},{"bytes":4096,"sha256":"fd474820cdb25be12a0a5583f80df16c99249cc74733f63a65268145f95b8fab"},{"bytes":4096,"sha256":"69fbd6880837a743a186a797aaed81e19f43a445f4405b9177bda6d31eed7b07"},{"bytes":4096,"sha256":"85331021c92018a98c23cce2e285dfd2d4b49c6f44283b7d2e116579933f7875"},{"bytes":4096,"sha256":"bf8e8a7b3ff6edbe146619901e92ca9fcafecd7a456059a21f9760bbd0008716"},{"bytes":4096,"sha256":"a5d3b9791dd1bbefa0a100c1441dbeeeb670120bbfb25c8295a881e913969fe1"},{"bytes":4096,"sha256":"d55718ccc817a31cad71df5ec30011877e804627124db66ada081911152d4247"},{"bytes":4096,"sha256":"0d1791a34ba99c6ff8d933c39442f06aefbbef087e9bb84b45026732d76ae84f"},{"bytes":4096,"sha256":"e30892994bcb493f9a2e4a187fc482e3f0b7358516bdced6c5ffecfac6c27499"},{"bytes":4096,"sha256":"b52a852d57464113fed6b7941bfd2242abd81c732f9845725e505395609afb6c"},{"bytes":4096,"sha256":"e7217d7be07f31e78b0daaaf8671da0676aa143ae96aef89b33ba4d68d92fa2b"},{"bytes":4096,"sha256":"651e685fbd54d38a3cd7a544857b7ae57101f4191e3a6873d132230415a96a65"},{"bytes":4096,"sha256":"8ae79584313ab93fc9ff6e3316e32e0c629c86ddd6497021ef9975d07517b9cf"},{"bytes":4096,"sha256":"8860086d41c2d127c81c68fe417f27dc97162d3f6ce9d205d2522127b991fdcb"},{"bytes":4096,"sha256":"74a5def27e332955de04ef05ab23df163b582b0f6f70a9ad3436fdfd8da86c91"},{"bytes":2234,"sha256":"2deb3ed6e2f8a8845d1cbd6fa3d2d7b8178ee57f858594e9a81c21b6139709ba"}]};
+const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const burner=from64("AGFzbQEAAAABFwRgAAF/YAJ/fwF/YAF/AX9gA39/fwF/AjkEBGF0dW0IY2FwYWNpdHkAAARhdHVtBXdyaXRlAAEEYXR1bQRyZWFkAAIEYXR1bQdleGVjdXRlAAMDCgkCAAABAgIDAgAFAwEAEgYJAX8BQZCIxAALB28IBm1lbW9yeQIACWJ1cm5lcl90eAAECWJ1cm5lcl9yeAAFD2J1cm5lcl9jYXBhY2l0eQAGDGJ1cm5lcl93cml0ZQAHC2J1cm5lcl9yZWFkAAgLYnVybmVyX2Jvb3QACQ1idXJuZXJfcmVzdWx0AAwKlgcJQgEBf0EAIQECQCAAQf8BSw0AAkBBAC0AhIiAgAAiAQ0AQQBBAToAhIiAgABBACAAOgCFiICAAAsgAUEBcyEBCyABCy8BAX9BfyEAAkBBAC0AhIiAgABFDQBBAEEAOgCEiICAAEEALQCFiICAACEACyAACxcBAX8QgICAgAAiAEEAIABBgYDAAEkbCzsBAn9BACECAkAgAUH/AUsNABCAgICAACIDQYCAwABLDQAgAyAATQ0AIAAgARCBgICAAEEBRiECCyACCzkBAn9BfyEBAkAQgICAgAAiAkGAgMAASw0AIAIgAE0NACAAEIKAgIAAIgFBfyABQYACSRshAQsgAQsSACAAIABBgIiAgAAQioCAgAALqAMBB38jgICAgABBMGsiAySAgICAABCAgICAACEEQQAhBQJAIAJFDQAgBEEAIARBgYDAAEkbIgQgAUkNACAEIAFrIgZBFEkNAEEAIQVBACEEA0AQgICAgAAiB0GAgMAASw0BIAcgASAEaiIITQ0BIAgQgoCAgAAiB0H/AUsNASADQRBqIARqIAc6AAAgBEEBaiIEQRRHDQALIAMtABBBwgBHDQAgAy0AEUH/AXFBzwBHDQAgAy0AEkH/AXFBzwBHDQAgAy0AE0H/AXFB1ABHDQAgAy8BFEEBRw0AIAMvARZBBEcNACADKAIcDQAgAygCGCIJQX9qIAZBbGpPDQAgAUEUaiEBQQAhBUEAIQQDQBCAgICAACIHQYCAwABLDQEgByABIARqIghNDQEgCBCCgICAACIHQf8BSw0BIARBkIiAgABqIAc6AAAgCSAEQQFqIgRHDQALIAkQi4CAgAAgAygCIEcNACADQQA2AgwCQEGQiICAACAJIANBDGoQg4CAgAAiBEEBRw0AIAIgAygCDDYCAAsgBEEBRiEFCyADQTBqJICAgIAAIAULyQEBBH8CQCAADQBBAA8LQX8hAUEAIQIDQCABIAJBkIiAgABqLQAAcyIBQR50QR91QaCG4u1+cUEAIAFBAXFrQaCG4u1+cSABQQF2cyIDQQF2cyIEQRp0QR91QaCG4u1+cSADQRp0QR91QZCD8bYHcSABQRp0QR91QcjBuNsDcSABQRt0QR91QeSg3O0BcSABQRx0QR91QbKQ7vYAcSABQR10QR91QZmItztxIARBBnZzc3Nzc3MhASAAIAJBAWoiAkcNAAsgAUF/cwsLAEEAKAKAiICAAAs="),raithImage=from64("Qk9PVAEABAAAAgAAAAAAALTUo40AYXNtAQAAAAERA2ADfH9/AX9gAAF/YAF8AX8CEAEFcmFpdGgGcmVuZGVyAAADBgUBAgEBAQUDAQA6BgkBfwFBkIjlAQsHTQYGbWVtb3J5AgAGa2VybmVsAAELcmFpdGhfZnJhbWUAAgtyYWl0aF93aWR0aAADDHJhaXRoX2hlaWdodAAEDHJhaXRoX3BpeGVscwAFCukCBaIBAQF/QYDAj38hAANAIABBgMjwgABqQQA6AAAgAEGByPCAAGpBADoAACAAQYLI8IAAakEAOgAAIABBg8jwgABqQQA6AAAgAEGEyPCAAGpBADoAACAAQYXI8IAAakEAOgAAIABBhsjwgABqQQA6AAAgAEGHyPCAAGpBADoAACAAQYjI8IAAakEAOgAAIABBCWoiAA0AC0EAQQE6AIDI8IAAQQALrQEBBX9BASEBAkBBAC0AgMjwgABFDQAgAEGQyPCAAEGAoDgQgICAgAANAEEAIQJBACEDA0BBgGwhBANAIAIgBGoiAUGAnICAAGogAUGQ3PCAAGovAQAiBUEIdCAFQQh2cjsBACABQYKcgIAAaiABQZLc8IAAai8BACIBQQh0IAFBCHZyOwEAIARBBGoiBA0ACyACQYAUaiECIANBAWoiA0HQBUcNAAtBACEBCyABCwUAQYAKCwUAQdAFCwgAQYCIgIAACw=="),inline="";
+const $=id=>document.getElementById(id);
+let generation=0,busy=false;
+const stage="ATUM:SPECTACLE:STAGE:"+manifest.app_sha256+":";
+function report(s){$("status").textContent=s}
+async function start(bytes){
+    const runtime=await atumSpectacle(localStorage,burner,raithImage,manifest,bytes);
+    const cv=$("screen"),ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(W,H);
+    let t=1,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+    const id=++generation;
+    function render(){
+        runtime.frame(t,original);
+        const p=runtime.pixels(),o=img.data;
+        for(let i=0;i<N;i++){const v=p[i*2]*256+p[i*2+1];o[i*4]=(v>>11)*255/31;o[i*4+1]=((v>>5)&63)*255/63;o[i*4+2]=(v&31)*255/31;o[i*4+3]=255}
+        ctx.putImageData(img,0,0);cv.style.display="block";count++;
+    }
+    $("chapter").value="0";$("pause").textContent="Pause";$("speed").value="1";
+    $("chapter").onchange=()=>{original=$("chapter").value==="original";t=original?0:12*Number($("chapter").value)+1;render()};
+    $("pause").onclick=()=>{playing=!playing;$("pause").textContent=playing?"Pause":"Play"};
+    $("reset").onclick=()=>{t=0;render()};
+    $("speed").oninput=ev=>speed=Number(ev.target.value);
+    for(const n of ["pause","reset","chapter"])$(n).disabled=false;
+    function tick(now){
+        if(id!==generation)return;
+        try{
+            const dt=Math.min(.1,(now-last)/1000);last=now;
+            if(playing){t=(t+dt*speed)%(original?86400:runtime.duration());render();if(!original)$("chapter").value=String(runtime.chapter(t))}
+            if(now-stamp>=1000){report("ATUM PASS · RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"paused")+" · 1280×720 RGB565");stamp=now;count=0}
+            requestAnimationFrame(tick);
+        }catch(e){report("FAIL: "+e.message)}
+    }
+    render();report("ATUM CRC PASS · RAITH kernel · Spectacle framebuffer active");requestAnimationFrame(tick);
+}
+async function action(fn){
+    if(busy)return;busy=true;
+    try{await fn()}catch(e){report("FAIL: "+e.message)}finally{busy=false}
+}
+$("boot").onclick=()=>action(()=>start());
+$("install").onclick=()=>action(async()=>{
+    report("Installing verified application...");
+    let bytes;
+    if(inline){const zipped=from64(inline);await verify(zipped,manifest.gzip_bytes,manifest.gzip_sha256,"Inline gzip");bytes=await ungzip(zipped)}
+    else{const r=await fetch(manifest.app_url);if(!r.ok)throw Error("Download failed; use raw file or manual packets");bytes=new Uint8Array(await r.arrayBuffer())}
+    await start(bytes);
+});
+$("file").onchange=()=>action(async()=>{const f=$("file").files[0];if(f)await start(new Uint8Array(await f.arrayBuffer()))});
+function stageCount(){let n=0;for(let i=0;i<manifest.packets.length;i++)if(localStorage.getItem(stage+i)!==null)n++;$("packets").textContent=n+"/"+manifest.packets.length;return n}
+$("add").onclick=()=>action(async()=>{
+    let value=JSON.parse($("packet").value),list=Array.isArray(value)?value:[value];
+    for(const p of list){
+        if(!Number.isInteger(p.index)||p.index<0||p.index>=manifest.packets.length||typeof p.data!=="string")throw Error("Invalid packet");
+        const bytes=from64(p.data),meta=manifest.packets[p.index];
+        await verify(bytes,meta.bytes,meta.sha256,"Packet "+p.index);
+        localStorage.setItem(stage+p.index,p.data);
+    }
+    $("packet").value="";
+    if(stageCount()===manifest.packets.length){
+        const zipped=new Uint8Array(manifest.gzip_bytes);let off=0;
+        for(let i=0;i<manifest.packets.length;i++){const b=from64(localStorage.getItem(stage+i));await verify(b,manifest.packets[i].bytes,manifest.packets[i].sha256,"Stored packet "+i);zipped.set(b,off);off+=b.length}
+        await verify(zipped,manifest.gzip_bytes,manifest.gzip_sha256,"Transport");
+        await start(await ungzip(zipped));
+        for(let i=0;i<manifest.packets.length;i++)localStorage.removeItem(stage+i);
+        stageCount();
+    }else report("Verified packets saved; continue transfer");
+});
+action(async()=>{try{stageCount();await start()}catch(e){report("Ready to install · "+e.message)}});
+</script>
