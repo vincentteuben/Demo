@@ -1,0 +1,10 @@
+{
+  "burner_bytes": 1154,
+  "burner_sha256": "782bb01015814cb470a409f2ce4d219d0db32987cb3bac48bc7b742b80d87611",
+  "raith_bytes": 532,
+  "raith_sha256": "2b3ca415471341346b5c8c91f571df9b4951676926813e73295c89a80b7a6d58",
+  "app_bytes": 281499,
+  "app_sha256": "69f77f2c525e873cc9be2368d39c175423e4a64550f75d833aca7dc0fdacdd3a",
+  "package_bytes": 283193,
+  "package_sha256": "e15db9ad01f4d87fb3770f8b0dd94c57230b79d2f8c66da6925974da72513c71"
+}
