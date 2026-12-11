@@ -1,0 +1,27 @@
+name: CrowPanel Spectacle ESP32-S3
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  esp32s3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - run: pio run -e crowpanel_spectacle_direct
+      - run: pio run -e crowpanel_spectacle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crowpanel-spectacle
+          include-hidden-files: true
+          path: |
+            .pio/build/crowpanel_spectacle/firmware.bin
+            .pio/build/crowpanel_spectacle/bootloader.bin
+            .pio/build/crowpanel_spectacle/partitions.bin
+            .pio/build/crowpanel_spectacle/raith.img
+          if-no-files-found: error

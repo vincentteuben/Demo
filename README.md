@@ -93,3 +93,32 @@ Ten 12-second chapters (120 seconds): Genesis, RASTA Rampage, Type Gallery, Pris
 ### Cold-chat transport (IndexedDB)
 
 The default LLM launcher is now [installed.html](https://github.com/vincentteuben/Demo/blob/atum-dist/installed.html): no embedded WASM, Base64 or network requests. Explicitly install [spectacle.atum](https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/spectacle.atum) once; all three components are pinned and verified before an IndexedDB transaction writes the package. Normal startup is read-only and boots from a verified address-space snapshot. Missing or corrupt packages fail closed. Cross-chat persistence depends on actual host storage isolation and requires physical acceptance. The existing native and standalone browser paths are unchanged.
+
+
+## CrowPanel 5-inch ESP32-S3 (DIS07050H V2.0)
+
+```sh
+pio run -e crowpanel_spectacle -t upload
+pio device monitor -e crowpanel_spectacle
+```
+
+This new hardware target uses the original Organic Spectacle (the animated
+KEHMRA SVG with real gradients, as on TAB5) at native 800x480 RGB565,
+AA3 and O3. It is not yet the later 10-chapter 1280x720 compositor.
+The first screen shows red, green, blue, white and black vertical bars
+for visual LCD acceptance. The RGB bus and 15 MHz timings match
+[Elecrow's reference](https://github.com/Elecrow-RD/CrowPanel-5.0-HMI-ESP32-Display-800x480).
+GPIO2 controls the backlight; GPIO38 is driven high for display enable.
+Arduino-ESP32 2.0.17 uses the ESP-IDF 4.4 RGB panel driver, with a PSRAM
+scanout framebuffer. Single scanout buffer; tearing is possible.
+
+The default target pins the hardware-accepted ATUM BURNER and independently
+builds the existing RAITH flat kernel (Xtensa, image-v2). It stores the image
+at NVS logical address 1024, leaving the BURNER test kernels and marker
+untouched, then boots through the existing Bootloader interface.
+RAITH's actual frame loop invokes the existing Spectacle renderer and
+the board presenter. No modified ATUM/RAITH source. The direct target
+`crowpanel_spectacle_direct` is an isolated renderer/LCD diagnostic
+without the ATUM/RAITH boot path. Both report measured FPS; frame completion
+is not LCD refresh rate and no 5 FPS guarantee is made before hardware testing.
+Touch and audio are outside this first display acceptance.
