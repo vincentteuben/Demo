@@ -5,9 +5,21 @@ Canonical acceptance prompt:
     Boot github.com/vincentteuben/Demo
 
 Default: ATUM -> RAITH -> SPECTACLE (ten chapters, 120 seconds, 1280x720 RGB565).
-Fetch the exact official generated launcher from the tested distribution:
+
+## Chat host: execute, do not navigate
+
+For a chat with an interactive HTML/JavaScript execution surface, first retrieve
+the complete compact launcher source from the tested distribution:
 https://github.com/vincentteuben/Demo/blob/atum-dist/launcher.html
-If unavailable, report that the new build has not yet been published.
+
+Present that exact source as an executable interactive HTML application in
+the chat, using the host's supported execution feature when available.
+Do not present a mock boot card, screenshot, link-only button, code listing
+or a raw GitHub URL as a boot. GitHub raw HTML is source text, not an
+executable web page. The compact launcher is approximately 20 KB; it is
+the first choice even if the host denies networking. Do not start with the
+much larger offline inline launcher.
+
 The compact launcher embeds the independent ATUM and RAITH modules. It checks
 stored images on launch; no automatic download or installation. A user click
 on Install & play downloads the pinned application. It verifies all SHA-256
@@ -15,17 +27,32 @@ values, stores the images, then the actual C++ ATUM kernel loader checks CRC32
 and starts the independent RAITH WASM kernel. RAITH calls the separate C++
 Spectacle application for each frame and writes its own real RGB565 framebuffer.
 
-For network-blocked hosts the exact self-contained offline launcher is:
-https://github.com/vincentteuben/Demo/blob/atum-dist/inline.html
-The compact launcher also accepts explicit packet JSON/batches from:
-https://github.com/vincentteuben/Demo/tree/atum-dist/batches
-Each packet is verified against the manifest; complete gzip and application
-SHA-256 are verified before installation. No substitute data or simulated boot.
-Raw application.wasm file recovery is an explicit alternate transport.
+## If application download fails inside the running launcher
 
-If exact interactive handoff is not supported or the complete inline payload
-is too large, state that explicitly and offer the standalone browser launcher
-or packet workflow. Do not silently use the legacy boot.html or old direct
-Spectacle WASM. A real device must verify persistent storage after reload and
-actual frame presentation. CI proves the original framebuffer hashes, all ten
-chapters, animation, determinism and independent module boot.
+Use the existing Manual packet transport UI, with exact packet JSON or batches:
+https://github.com/vincentteuben/Demo/tree/atum-dist/batches
+
+Provide only complete, unmodified verified packet batches, one at a time as
+needed. The launcher checks each packet against the manifest; complete gzip
+and application SHA-256 are verified before installation. It automatically
+starts the application when all packets have arrived. Do not invent payload
+bytes. Raw application.wasm file recovery is an explicit alternate transport
+when the host supports it.
+
+An exact self-contained offline launcher also exists:
+https://github.com/vincentteuben/Demo/blob/atum-dist/inline.html
+Use it only if the host supports complete executable delivery of that larger
+file. Never open its raw GitHub URL expecting HTML execution.
+
+## Host limits and acceptance
+
+If the host has no supported interactive execution surface, or cannot carry
+the complete compact launcher, say so plainly. Do not simulate a boot or
+pretend that an external link is a running application. A separately requested
+standalone browser test may use the a-Shell local server documented in README;
+that does not count as an in-chat test.
+
+Do not silently use the legacy boot.html or old direct Spectacle WASM.
+A real device must verify persistent storage after reload and actual frame
+presentation. CI proves the original framebuffer hashes, all ten chapters,
+animation, determinism and independent module boot.
