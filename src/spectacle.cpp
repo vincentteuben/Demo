@@ -50,7 +50,12 @@ struct Gradient {
     bool radial=false;
     float x1=0,y1=0,x2=1,y2=0,cx=0,cy=0,r=1,fx=0,fy=0;
     std::vector<Stop> stops;
+#ifdef SPECTACLE_CARDPUTER
+    // Twelve gradients: smaller palettes save about 63 KiB of internal RAM.
+    static constexpr int LUT=128;
+#else
     static constexpr int LUT=1024;
+#endif
     std::unique_ptr<uint32_t,decltype(&std::free)> palette{nullptr,&std::free};
     std::unique_ptr<uint16_t,decltype(&std::free)> palette565{nullptr,&std::free};
     std::unique_ptr<uint16_t,decltype(&std::free)> row565{nullptr,&std::free};

@@ -14,10 +14,20 @@
 namespace Show {
 namespace {
 constexpr float PI=3.14159265358979323846f,TAU=2*PI;
-constexpr int BW=W/2,BH=H/2,N=2048;
-alignas(16) uint16_t artwork[W*H];
+// Scene geometry stays in the original 720p logical coordinate system.
+constexpr int LW=1280,LH=720;
+constexpr int PW=Show::W,PH=Show::H;
+constexpr int BW=(PW+1)/2,BH=(PH+1)/2,N=2048;
+alignas(16) uint16_t artwork[texture_w*texture_h];
 struct Polar {float r,a,x,y;};
+#ifndef SPECTACLE_CARDPUTER
 Polar polar[BW*BH];
+#endif
+inline Polar polar_at(int x,int y){
+    float X=(2*x*float(LW)/PW-LW*.5f)/360.f;
+    float Y=(2*y*float(LH)/PH-LH*.5f)/360.f;
+    return {std::sqrt(X*X+Y*Y),std::atan2(Y,X),X,Y};
+}
 float sine[N];
 bool prepared=false;
 float clamp01(float x){return std::clamp(x,0.f,1.f);}
@@ -26,10 +36,9 @@ float wave(float x){return sine[static_cast<unsigned>(static_cast<int>(x*(N/TAU)
 void prepare(){
     if(prepared)return;
     for(int i=0;i<N;++i)sine[i]=std::sin(TAU*i/N);
-    for(int y=0;y<BH;++y)for(int x=0;x<BW;++x){
-        float X=(2*x-W*.5f)/360.f,Y=(2*y-H*.5f)/360.f;
-        polar[y*BW+x]={std::sqrt(X*X+Y*Y),std::atan2(Y,X),X,Y};
-    }
+#ifndef SPECTACLE_CARDPUTER
+    for(int y=0;y<BH;++y)for(int x=0;x<BW;++x)polar[y*BW+x]=polar_at(x,y);
+#endif
     prepared=true;
 }
 uint16_t rgb(int r,int g,int b){
@@ -52,14 +61,18 @@ uint32_t rand32(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;retu
 float rnd(uint32_t x){return float(rand32(x)&0xffffffu)/16777216.f;}
 struct Ink {
     uint16_t* p;
+    void native_pixel(int x,int y,uint16_t c,int a=256){
+        if(unsigned(x)>=PW||unsigned(y)>=PH)return;
+        auto& dst=p[y*PW+x];dst=a==256?c:blend(dst,c,a);
+    }
     void pixel(int x,int y,uint16_t c,int a=256){
-        if(unsigned(x)>=W||unsigned(y)>=H)return;
-        auto& dst=p[y*W+x];dst=a==256?c:blend(dst,c,a);
+        if(unsigned(x)>=LW||unsigned(y)>=LH)return;
+        native_pixel(x*PW/LW,y*PH/LH,c,a);
     }
     void line(float ax,float ay,float bx,float by,uint16_t c,int a=256){
-        int x=int(ax),y=int(ay),X=int(bx),Y=int(by);
+        int x=int(ax*PW/LW),y=int(ay*PH/LH),X=int(bx*PW/LW),Y=int(by*PH/LH);
         int dx=std::abs(X-x),sx=x<X?1:-1,dy=-std::abs(Y-y),sy=y<Y?1:-1,err=dx+dy;
-        for(;;){pixel(x,y,c,a);if(x==X&&y==Y)break;int e=2*err;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}
+        for(;;){native_pixel(x,y,c,a);if(x==X&&y==Y)break;int e=2*err;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}
     }
     void ring(float cx,float cy,float rx,float ry,float spin,uint16_t color,int alpha,int n=64){
         float x=cx+rx*wave(spin+PI/2),y=cy+ry*wave(spin);
@@ -71,9 +84,15 @@ void background(Ink d,int chapter,float t){
     // 2x2 pixels, leaving the original KEHMRA artwork at full resolution.
     constexpr int bases[6][3]={{7,4,19},{15,5,28},{3,8,24},{5,14,24},{15,4,24},{18,6,18}};
     for(int y=0;y<BH;++y){
-        auto* row=d.p+2*y*W;
+        auto* row=d.p+2*y*PW;
         for(int x=0;x<BW;++x){
-            auto v=polar[y*BW+x];float r=v.r,a=v.a;
+#ifdef SPECTACLE_CARDPUTER
+            // Compute at half resolution on demand; no 127 KiB polar table.
+            auto v=polar_at(x,y);
+#else
+            auto v=polar[y*BW+x];
+#endif
+            float r=v.r,a=v.a;
             float k=0,h=0;
             switch(chapter){
             case 0:k=.5f+.5f*wave(r*19-t*1.1f+wave(a*5+t*.3f));h=a+t*.22f;break;
@@ -89,7 +108,12 @@ void background(Ink d,int chapter,float t){
             int G=bases[chapter][1]+int(level*(.5f+.5f*wave(h+2.0944f)));
             int B=bases[chapter][2]+int(level*(.5f+.5f*wave(h+4.1888f)));
             uint16_t c=rgb(R,G,B);
-            row[2*x]=row[2*x+1]=row[W+2*x]=row[W+2*x+1]=c;
+            row[2*x]=c;
+            if(2*x+1<PW)row[2*x+1]=c;
+            if(2*y+1<PH){
+                row[PW+2*x]=c;
+                if(2*x+1<PW)row[PW+2*x+1]=c;
+            }
         }
     }
 }
@@ -110,24 +134,28 @@ void stars(Ink d,float t,int chapter){
         }
     }
 }
-constexpr int TEX=720,LEFT=(W-TEX)/2;
-uint16_t sample(int x,int y){return artwork[y*W+x+LEFT];}
+constexpr int TEX=720,LEFT=(LW-TEX)/2;
+uint16_t sample(int x,int y){
+    return artwork[(y*texture_h/LH)*texture_w+(x+LEFT)*texture_w/LW];
+}
 void sprite(Ink d,uint16_t key,float cx,float cy,float size,float angle,int alpha=256,bool mirror=false,float stretch=1.f){
     float ca=std::cos(angle),sa=std::sin(angle),sx=size*stretch/TEX,sy=size/TEX;
     if(sx<.02f||sy<.02f)return;
     float halfX=(std::abs(ca*sx)+std::abs(sa*sy))*TEX*.5f;
     float halfY=(std::abs(sa*sx)+std::abs(ca*sy))*TEX*.5f;
-    int x0=std::max(0,int(cx-halfX)),x1=std::min(W-1,int(cx+halfX)+1);
-    int y0=std::max(0,int(cy-halfY)),y1=std::min(H-1,int(cy+halfY)+1);
-    float du=ca/sx,dv=-sa/sy;
+    constexpr float dx=float(LW)/PW,dy=float(LH)/PH;
+    int x0=std::max(0,int((cx-halfX)/dx)),x1=std::min(PW-1,int((cx+halfX)/dx)+1);
+    int y0=std::max(0,int((cy-halfY)/dy)),y1=std::min(PH-1,int((cy+halfY)/dy)+1);
+    float du=ca/sx*dx,dv=-sa/sy*dx;
     for(int y=y0;y<=y1;++y){
-        float u=((x0+.5f-cx)*ca+(y+.5f-cy)*sa)/sx+TEX*.5f;
-        float v=(-(x0+.5f-cx)*sa+(y+.5f-cy)*ca)/sy+TEX*.5f;
+        float X=(x0+.5f)*dx,Y=(y+.5f)*dy;
+        float u=((X-cx)*ca+(Y-cy)*sa)/sx+TEX*.5f;
+        float v=(-(X-cx)*sa+(Y-cy)*ca)/sy+TEX*.5f;
         for(int x=x0;x<=x1;++x,u+=du,v+=dv){
             if(u<0||u>=TEX||v<0||v>=TEX)continue;
             int ix=int(u);if(mirror)ix=TEX-1-ix;
             uint16_t c=sample(ix,int(v));
-            if(c!=key)d.pixel(x,y,c,alpha);
+            if(c!=key)d.native_pixel(x,y,c,alpha);
         }
     }
 }
@@ -136,14 +164,16 @@ struct Projected {float x,y,iz,u,v;};
 float edge(const Projected& a,const Projected& b,float x,float y){return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);}
 void triangle(Ink d,Projected a,Projected b,Projected c,uint16_t key,int shade,uint16_t rim){
     float area=edge(a,b,c.x,c.y);if(std::abs(area)<.01f)return;
-    int x0=std::max(0,int(std::floor(std::min({a.x,b.x,c.x}))));
-    int x1=std::min(W-1,int(std::ceil(std::max({a.x,b.x,c.x}))));
-    int y0=std::max(0,int(std::floor(std::min({a.y,b.y,c.y}))));
-    int y1=std::min(H-1,int(std::ceil(std::max({a.y,b.y,c.y}))));
+    constexpr float dx=float(LW)/PW,dy=float(LH)/PH;
+    int x0=std::max(0,int(std::floor(std::min({a.x,b.x,c.x})/dx)));
+    int x1=std::min(PW-1,int(std::ceil(std::max({a.x,b.x,c.x})/dx)));
+    int y0=std::max(0,int(std::floor(std::min({a.y,b.y,c.y})/dy)));
+    int y1=std::min(PH-1,int(std::ceil(std::max({a.y,b.y,c.y})/dy)));
     const float inv=1/area;
-    float da=(b.y-c.y)*inv,db=(c.y-a.y)*inv;
+    float da=(b.y-c.y)*inv*dx,db=(c.y-a.y)*inv*dx;
     for(int y=y0;y<=y1;++y){
-        float A=edge(b,c,x0+.5f,y+.5f)*inv,B=edge(c,a,x0+.5f,y+.5f)*inv;
+        float X=(x0+.5f)*dx,Y=(y+.5f)*dy;
+        float A=edge(b,c,X,Y)*inv,B=edge(c,a,X,Y)*inv;
         for(int x=x0;x<=x1;++x,A+=da,B+=db){
             float C=1-A-B;if(A<-.00001f||B<-.00001f||C<-.00001f)continue;
             float z=A*a.iz+B*b.iz+C*c.iz;
@@ -152,7 +182,7 @@ void triangle(Ink d,Projected a,Projected b,Projected c,uint16_t key,int shade,u
             uint16_t col=sample(u,v);
             if(u<8||v<8||u>=TEX-8||v>=TEX-8)col=rim;
             else if(col==key)col=rgb(15,18,42);
-            d.pixel(x,y,scaleColor(col,shade));
+            d.native_pixel(x,y,scaleColor(col,shade));
         }
     }
 }
@@ -186,26 +216,33 @@ void cube(Ink d,uint16_t key,float t){
 }
 class TextDisplay final:public Display{
     uint16_t* p;
+    int width,height;
 public:
-    explicit TextDisplay(uint16_t* output):Display(W,H,PixelFormat::RGBA8888),p(output){}
+    explicit TextDisplay(uint16_t* output,bool native=false)
+        :Display(native?PW:LW,native?PH:LH,PixelFormat::RGBA8888),p(output),
+         width(native?PW:LW),height(native?PH:LH){}
     void set_pixel(int x,int y,uint32_t c)override{
-        if(unsigned(x)>=W||unsigned(y)>=H)return;p[y*W+x]=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));
+        if(unsigned(x)>=unsigned(width)||unsigned(y)>=unsigned(height))return;
+        p[(y*PH/height)*PW+x*PW/width]=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));
     }
     uint32_t get_pixel(int x,int y)const override{
-        if(unsigned(x)>=W||unsigned(y)>=H)return 0;
-        unsigned c=p[y*W+x],r=c>>11,g=(c>>5)&63,b=c&31;
+        if(unsigned(x)>=unsigned(width)||unsigned(y)>=unsigned(height))return 0;
+        unsigned c=p[(y*PH/height)*PW+x*PW/width],r=c>>11,g=(c>>5)&63,b=c&31;
         return ((r<<3|r>>2)<<24)|((g<<2|g>>4)<<16)|((b<<3|b>>2)<<8)|255;
     }
     void fill_span(int x,int y,int n,uint32_t c)override{
-        if(unsigned(y)>=H||n<=0)return;int a=std::max(0,x),b=std::min(W,x+n);if(b<=a)return;
-        uint16_t v=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));std::fill(p+y*W+a,p+y*W+b,v);
+        if(unsigned(y)>=unsigned(height)||n<=0)return;
+        int a=std::max(0,x),b=std::min(width,x+n);if(b<=a)return;
+        uint16_t v=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));
+        auto* row=p+(y*PH/height)*PW;
+        std::fill(row+a*PW/width,row+(b-1)*PW/width+1,v);
     }
-    void clear(uint32_t c)override{uint16_t v=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));std::fill(p,p+W*H,v);}
+    void clear(uint32_t c)override{uint16_t v=uint16_t(((c>>16)&0xf800)|((c>>13)&0x7e0)|((c>>11)&31));std::fill(p,p+PW*PH,v);}
     const void* pixels()const override{return nullptr;}
 };
 
 void label(Rasta& r,int x,int y,const char* s,uint32_t color,int scale=2){r.text(x,y,s,color,font_system,scale);}
-void centered(Rasta& r,int y,const char* s,uint32_t c,int scale){label(r,(W-r.text_width(s,font_system,scale))/2,y,s,c,scale);}
+void centered(Rasta& r,int y,const char* s,uint32_t c,int scale){label(r,(LW-r.text_width(s,font_system,scale))/2,y,s,c,scale);}
 void vectorLabel(Kehmra& k,float x,float y,const char* s,float size,uint32_t c){k.text(x,y,s,size,c);}
 uint32_t rgba565(uint16_t c){unsigned r=c>>11,g=(c>>5)&63,b=c&31;return ((r<<3|r>>2)<<24)|((g<<2|g>>4)<<16)|((b<<3|b>>2)<<8)|255u;}
 void rampage(Ink d,float t){
@@ -260,7 +297,7 @@ void typography(Ink d,float t){
     label(r,58,77,"KEHMRA / TYPE SPECIMEN 01",0x554634ff,3);
     const float size=137+9*wave(t*1.2f);
     const char* title="KEHMRA";
-    vectorLabel(k,(W-Kehmra::text_width(title,size))/2,255,title,size,0x262b30ff);
+    vectorLabel(k,(LW-Kehmra::text_width(title,size))/2,255,title,size,0x262b30ff);
     vectorLabel(k,74,345,"Aa Bb Cc Dd Ee",57,0x8c5b2aff);
     vectorLabel(k,74,425,"0123456789",66,0x343b40ff);
     vectorLabel(k,74,505,"The quick brown fox",42,0x3e6366ff);
@@ -273,7 +310,7 @@ void typography(Ink d,float t){
 void guiScene(Ink d,float t){
     TextDisplay target(d.p);Rasta r(target);Kehmra k(target);
     r.clear(0x154f56ff);
-    r.fill_rect(0,0,W,48,0xe5e8dcff);r.line(0,48,W-1,48,0x102e36ff);
+    r.fill_rect(0,0,LW,48,0xe5e8dcff);r.line(0,48,LW-1,48,0x102e36ff);
     label(r,28,12,"PocketOS  /  WORKSTATION",0x173b40ff,3);
     label(r,1098,16,"01:23  READY",0x173b40ff,2);
     // Desktop icons and layered windows are a scripted GUI showcase, not a running OS.
@@ -306,14 +343,14 @@ void guiScene(Ink d,float t){
     int px=650+int(370*wave(t*.67f)),py=350+int(145*wave(t*1.1f));
     r.fill_triangle(px,py,px,py+29,px+21,py+20,0xffffffff);
     r.triangle(px,py,px,py+29,px+21,py+20,0x10242aff);
-    r.fill_rect(0,680,W,40,0x17343cff);label(r,25,691,"POCKETOS CONCEPT   /   AUTOMATED GUI SHOWCASE",0xe6ece3ff,2);
+    r.fill_rect(0,680,LW,40,0x17343cff);label(r,25,691,"POCKETOS CONCEPT   /   AUTOMATED GUI SHOWCASE",0xe6ece3ff,2);
 }
 void arcade(Ink d,float t){
     TextDisplay target(d.p);Rasta r(target);
     // Attract-mode futuristic racer; deterministic motion, no fake player input.
     r.clear(0x12152aff);
     for(int y=70;y<320;y+=3){
-        int v=(y-70)/4;r.fill_rect(0,y,W,3,rgba565(rgb(25+v,18+v/3,52+v)));
+        int v=(y-70)/4;r.fill_rect(0,y,LW,3,rgba565(rgb(25+v,18+v/3,52+v)));
     }
     r.fill_circle(640,216,98,0xf5a34aff);
     for(int i=0;i<12;++i){
@@ -325,11 +362,11 @@ void arcade(Ink d,float t){
         for(int j=0;j<h-10;j+=17)r.fill_rect(x+8,320-h+8+j,12,4,0xde8f52ff);
     }
     // Perspective road, alternating stripes, curve, track markers.
-    for(int y=320;y<H;++y){
+    for(int y=320;y<LH;++y){
         float z=float(y-320)/400.f;float curve=wave(t*.75f+z*2.5f)*130*z*z;
         int cx=640+int(curve),half=22+int(z*610);
         int stripe=int(9.f/(z+.09f)+t*7)&1;
-        r.fill_rect(0,y,W,1,stripe?0x273b4dff:0x1d303eff);
+        r.fill_rect(0,y,LW,1,stripe?0x273b4dff:0x1d303eff);
         r.fill_rect(cx-half,y,half*2,1,stripe?0x30374aff:0x41485aff);
         int curb=3+int(z*18);
         r.fill_rect(cx-half,y,curb,1,stripe?0xffba57ff:0xeff4eaff);
@@ -347,7 +384,7 @@ void arcade(Ink d,float t){
     r.fill_triangle(x,548,x-96,641,x+96,641,0x23dbdfff);
     r.fill_rect(x-77,605,154,35,0x17273bff);r.fill_rect(x-61,610,122,17,0x93f8f6ff);
     r.fill_rect(x-83,631,33,12,0xffa148ff);r.fill_rect(x+50,631,33,12,0xffa148ff);
-    r.fill_rect(0,0,W,70,0x080f20ff);
+    r.fill_rect(0,0,LW,70,0x080f20ff);
     label(r,28,15,"NEON CIRCUIT",0x36f4e3ff,4);
     char score[80];std::snprintf(score,sizeof score,"SCORE %06d   LAP %d/3",int(t*1250),1+int(t/4)%3);
     label(r,805,23,score,0xffd18aff,3);
@@ -358,17 +395,27 @@ void arcade(Ink d,float t){
 
 void captions(Ink d,int chapter,float local){
     const char* names[]={"01 / GENESIS","02 / RASTA RAMPAGE","03 / TYPE GALLERY","04 / PRISM","05 / POCKET GUI","06 / HYPERSPACE","07 / NEON CIRCUIT","08 / IMPOSSIBLE CUBE","09 / KALEIDOSCOPE","10 / APOTHEOSIS"};
+#ifdef SPECTACLE_CARDPUTER
+    TextDisplay surface(d.p,true);Rasta text(surface);
+    text.fill_rect(0,0,PW,10,0x14182aff);
+    text.text(2,1,"SPECTACLE",0xd1e8ffff,font_system,1);
+    int n=text.text_width(names[chapter],font_system,1);
+    text.fill_rect(0,PH-10,PW,10,0x14182aff);
+    text.text((PW-n)/2,PH-9,names[chapter],0xe9f3ffff,font_system,1);
+    (void)local;
+#else
     TextDisplay surface(d.p);Rasta text(surface);
     text.text(27,21,"S P E C T A C L E",0xd1e8ffff,font_system,2);
     text.text(27,48,"RAITH  /  RASTA  /  KEHMRA",0x8795b9ff,font_system,1);
     int n=text.text_width(names[chapter],font_system,2);
-    text.text((W-n)/2,660,names[chapter],0xe9f3ffff,font_system,2);
+    text.text((LW-n)/2,660,names[chapter],0xe9f3ffff,font_system,2);
     text.text(27,692,"1280 x 720  /  RGB565  /  NATIVE C++",0x9ca8c5ff,font_system,1);
     for(int i=0;i<chapters;++i){
-        for(int y=689;y<693;++y)for(int x=0;x<28;++x)d.pixel(W-27-chapters*34+i*34+x,y,rgb(44,48,68));
+        for(int y=689;y<693;++y)for(int x=0;x<28;++x)d.pixel(LW-27-chapters*34+i*34+x,y,rgb(44,48,68));
         int progress=i<chapter?28:i==chapter?int(28*local/chapter_seconds):0;
-        for(int y=689;y<693;++y)for(int x=0;x<progress;++x)d.pixel(W-27-chapters*34+i*34+x,y,rgb(142,219,251));
+        for(int y=689;y<693;++y)for(int x=0;x<progress;++x)d.pixel(LW-27-chapters*34+i*34+x,y,rgb(142,219,251));
     }
+#endif
 }
 void scene(Ink d,uint16_t key,int chapter,float t){
     background(d,chapter,t);stars(d,t,chapter);
@@ -407,7 +454,7 @@ void scene(Ink d,uint16_t key,int chapter,float t){
     case 3:{
         // Horizon and floor grid in perspective behind a real texture-mapped cube.
         for(int i=-12;i<=12;++i)d.line(640+i*15,420,640+i*120,720,c,65);
-        for(int i=0;i<18;++i){float z=i/18.f+t*.15f;z-=std::floor(z);float y=420+z*z*300;d.line(0,y,W-1,y,c,int(40+z*85));}
+        for(int i=0;i<18;++i){float z=i/18.f+t*.15f;z-=std::floor(z);float y=420+z*z*300;d.line(0,y,LW-1,y,c,int(40+z*85));}
         d.ring(640,352,400,290,t*.5f,c,110,12);
         cube(d,key,t);break;
     }
@@ -435,14 +482,22 @@ void scene(Ink d,uint16_t key,int chapter,float t){
     }}
 }
 
-alignas(16) uint16_t outgoing[W*H];
+#ifndef SPECTACLE_CARDPUTER
+alignas(16) uint16_t outgoing[LW*LH];
+#endif
 bool drawChapter(Spectacle& original,int chapter,float local,uint16_t* output){
     const int order[]={0,6,7,1,8,2,9,3,4,5};
     int kind=order[chapter];Ink ink{output};
-    if(kind==6){rampage(ink,local);return true;}
-    if(kind==7){typography(ink,local);return true;}
-    if(kind==8){guiScene(ink,local);return true;}
-    if(kind==9){arcade(ink,local);return true;}
+    if(kind==6||kind==7||kind==8||kind==9){
+        if(kind==6)rampage(ink,local);
+        else if(kind==7)typography(ink,local);
+        else if(kind==8)guiScene(ink,local);
+        else arcade(ink,local);
+#ifdef SPECTACLE_CARDPUTER
+        captions(ink,chapter,local);
+#endif
+        return true;
+    }
     float t=chapter*chapter_seconds+local;
     Spectacle::FrameInfo info{};
     if(!original.frame(t,artwork,nullptr,nullptr,nullptr,&info))return false;
@@ -458,18 +513,20 @@ bool frame(Spectacle& original,double seconds,uint16_t* output){
     int chapter=std::min(chapters-1,int(t/chapter_seconds));
     float local=t-chapter*chapter_seconds;
     if(!drawChapter(original,chapter,local,output))return false;
+#ifndef SPECTACLE_CARDPUTER
     // Alternating hard cuts and sharp diagonal wipes; no blank frame or strobe.
     if(chapter%3!=2&&local<.62f){
         int previous=(chapter+chapters-1)%chapters;
         if(!drawChapter(original,previous,chapter_seconds-.001f,outgoing))return false;
         float p=smooth(local/.62f);
-        for(int y=0;y<H;++y){
-            int edge=std::clamp(int(p*(W+360)-360+float(y)*360/H),0,W);
-            auto* dst=output+y*W;auto* old=outgoing+y*W;
-            std::copy(old+edge,old+W,dst+edge);
-            if(edge>0&&edge<W)for(int x=std::max(0,edge-3);x<std::min(W,edge+3);++x)dst[x]=rgb(230,192,99);
+        for(int y=0;y<LH;++y){
+            int edge=std::clamp(int(p*(LW+360)-360+float(y)*360/LH),0,LW);
+            auto* dst=output+y*LW;auto* old=outgoing+y*LW;
+            std::copy(old+edge,old+LW,dst+edge);
+            if(edge>0&&edge<LW)for(int x=std::max(0,edge-3);x<std::min(LW,edge+3);++x)dst[x]=rgb(230,192,99);
         }
     }
+#endif
     return true;
 }
 }

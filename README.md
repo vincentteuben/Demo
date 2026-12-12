@@ -126,3 +126,28 @@ the board presenter. No modified ATUM/RAITH source. The direct target
 without the ATUM/RAITH boot path. Both report measured FPS; frame completion
 is not LCD refresh rate and no 5 FPS guarantee is made before hardware testing.
 Touch and audio are outside this first display acceptance.
+
+## Cardputer ADV — Spectacle Complete
+
+The original ten-chapter compositor used by Android, through the independently
+built RAITH Xtensa kernel and the accepted Cardputer ATUM backend. Native
+240x135 RGB565, 128x72 live vector texture, AA1, smaller gradient palettes,
+hard cuts instead of the full-frame wipe buffer, no PSRAM. All scene geometry
+remains in the original logical coordinates; small captions use native pixels.
+The firmware uses the existing 8 MiB partition layout and the RAITH slot at
+2048 in the existing NVS namespace; the ATUM acceptance marker and images
+are not touched. Back up existing firmware/data before uploading. Do not
+erase the entire flash.
+
+```sh
+pio run -e cardputer_spectacle
+pio run -e cardputer_spectacle -t upload
+pio device monitor -e cardputer_spectacle
+```
+
+If upload fails, use the validated manual G0 download procedure and USB CDC
+port (e.g. `/dev/ttyACM0`). Serial output reports first-frame validation,
+chapter changes, FPS, render/present timing and free internal RAM.
+The dedicated [workflow](.github/workflows/cardputer-spectacle.yml) builds the
+firmware and checks all ten low-memory chapters on a host. Physical animation,
+memory headroom, cold power cycle and actual FPS require Cardputer acceptance.

@@ -1,0 +1,34 @@
+name: Cardputer ADV Spectacle
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  cardputer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - run: pio run -e cardputer_spectacle
+      - name: Verify all ten low-memory chapters on host
+        run: |
+          deps="$PWD/.pio/demo-deps"
+          g++ -std=c++17 -O2 -ffp-contract=off -DDisplay=RastaDisplay -DDEMO_WEB -DSPECTACLE_CARDPUTER -DKEHMRA_AA_GRID=1 \
+            -Isrc -Iweb -I"$deps/rasta/include" -I"$deps/kehmra/include" -I"$deps/tinyxml2" \
+            tests/cardputer_spectacle.cpp src/spectacle.cpp web/show.cpp \
+            "$deps/rasta/src/rasta.cpp" "$deps/kehmra/src/kehmra.cpp" "$deps/tinyxml2/tinyxml2.cpp" -o /tmp/cardputer-show
+          /tmp/cardputer-show
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cardputer-spectacle
+          include-hidden-files: true
+          path: |
+            .pio/build/cardputer_spectacle/firmware.bin
+            .pio/build/cardputer_spectacle/bootloader.bin
+            .pio/build/cardputer_spectacle/partitions.bin
+            .pio/build/cardputer_spectacle/raith.img
+          if-no-files-found: error
