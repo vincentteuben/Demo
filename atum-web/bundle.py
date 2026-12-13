@@ -13,6 +13,7 @@ manifest={
     'source':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
     'atum':'d2ada88328e58b2dc6575d9a066e4eb950cc0cc9',
     'raith':'9897424ded107034befc08753e9419e2845d12ac',
+    'irie':'f8cd1f5c893c33da6633ca8cea05a0be22335944',
     'app_bytes':len(app),'app_sha256':sha(app),
     'burner_bytes':len(burner),'burner_sha256':sha(burner),
     'raith_bytes':len(raith),'raith_sha256':sha(raith),

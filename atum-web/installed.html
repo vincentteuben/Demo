@@ -1,32 +1,67 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ATUM / RAITH / SPECTACLE</title>
-<div style="background:#080510;color:white;border-radius:12px;overflow:hidden;font:14px system-ui">
-<canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto"></canvas>
-<div id="setup" style="padding:14px;text-align:center">
-<h2>ATUM / RAITH / SPECTACLE</h2>
+<title>SPECTACLE / PocketOS</title>
+<style>
+#spectacle{background:#10141b;color:#f5f7fa;border-radius:16px;overflow:hidden;font:14px system-ui}
+#spectacle button,#spectacle select{font:inherit;background:#253142;color:#fff;border:1px solid #536478;border-radius:8px;padding:10px}
+#spectacle button:disabled,#spectacle select:disabled{opacity:.45}
+#spectacle a{color:#90e3b2}
+#spectacle .bar{padding:12px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#spectacle .muted{color:#b4c0ce}
+#spectacle label{cursor:pointer}
+#spectacle [hidden]{display:none!important}
+</style>
+<div id="spectacle">
+<div class="bar" style="border-bottom:1px solid #314052"><strong style="letter-spacing:2px">SPECTACLE</strong><span class="muted">/ PocketOS</span><span id="mode" style="margin-left:auto;color:#90e3b2">BOOT</span></div>
+<canvas id="screen" width="1280" height="720" style="display:none;width:100%;height:auto;background:black"></canvas>
+<section id="setup" style="padding:24px 16px">
+<h2 style="margin:0 0 8px">Ready for first light.</h2>
+<p class="muted">ATUM loads RAITH. RAITH presents the original C++ Spectacle. IRIE supplies the soundtrack.</p>
 <button id="boot">Boot stored</button>
-<div id="repair" hidden style="padding:10px">
-<p>Install the exact spectacle.atum package once.</p>
-<label>Install package <input type="file" id="file"></label>
-</div></div>
-<div style="padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-<button id="pause" disabled>Pause</button><button id="reset" disabled>Reset</button>
-<select id="chapter" disabled><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select>
+<div id="repair" hidden>
+<p>First time? <a href="https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/spectacle.atum" target="_blank" rel="noopener">Download spectacle.atum</a> and select it below.</p>
+<label><input id="persist" type="checkbox" checked> Remember on this host (IndexedDB)</label>
+<p><label>Choose package <input type="file" id="file" accept=".atum,application/octet-stream"></label></p>
+<p class="muted">Uncheck Remember to play the verified file for this session only. No storage is promised between chats.</p>
+</div></section>
+<div class="bar" id="controls" hidden>
+<button id="pause">Pause</button><button id="reset">Reset</button><button id="sound">Sound on</button>
+<select id="chapter"><option value="0">01 Genesis</option><option value="1">02 RASTA Rampage</option><option value="2">03 Type Gallery</option><option value="3">04 Prism</option><option value="4">05 Pocket GUI</option><option value="5">06 Hyperspace</option><option value="6">07 Neon Circuit</option><option value="7">08 Impossible Cube</option><option value="8">09 Kaleidoscope</option><option value="9">10 Apotheosis</option><option value="original">Original</option></select>
 <label>Speed <input id="speed" type="range" min=".2" max="3" step=".1" value="1"></label>
-<span id="status" role="status">Ready</span></div></div>
+</div>
+<div class="bar" style="border-top:1px solid #314052"><span id="status" role="status" aria-live="polite">Checking host…</span><span class="muted" id="metrics" style="margin-left:auto"></span></div>
+<div class="bar muted" id="audioStatus">IRIE · sound requires a tap</div>
+</div>
 <script>
 __ATUM_BOOT__
 __CORE__
 __STORAGE__
 const manifest=__PIN__;
 const $=id=>document.getElementById(id);
-let generation=0,busy=false;
+let generation=0,busy=false,selected=null;
 function report(s){$("status").textContent=s}
-async function start(){
-    const runtime=await bootInstalled(indexedDB,manifest);
-    const cv=$("screen"),ctx=cv.getContext("2d",{alpha:false}),img=ctx.createImageData(W,H);
-    let t=1,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
+async function start(runtime,mode){
+    const cv=$("screen"),ctx=cv.getContext("2d",{alpha:false});
+    if(!ctx)throw Error("Canvas unavailable");
+    const img=ctx.createImageData(W,H);
+    let t=0,last=performance.now(),stamp=last,count=0,playing=true,speed=1,original=false;
     const id=++generation;
+    let audio=null,gain=null,enabled=false,sources=[],nextBeat=0,nextWhen=0;
+    function stopAudio(){for(const s of sources){try{s.stop()}catch(_){}}sources=[];nextWhen=0}
+    function schedule(){
+        if(!enabled||!playing||audio.state!=="running")return;
+        const now=audio.currentTime;
+        if(!nextWhen||nextWhen<now-.03){stopAudio();nextBeat=Math.floor(t/.4);nextWhen=now+.04}
+        while(nextWhen<now+.16&&sources.length<8){
+            const pcm=runtime.audioBeat(nextBeat%300),b=audio.createBuffer(1,pcm.length,48000);
+            const o=b.getChannelData(0);for(let i=0;i<pcm.length;i++)o[i]=pcm[i]/32768;
+            const s=audio.createBufferSource();s.buffer=b;s.playbackRate.value=speed;s.connect(gain);
+            const offset=Math.max(0,Math.min(.399,t-nextBeat*.4));
+            const when=Math.max(now+.005,nextWhen);
+            sources.push(s);s.onended=()=>{sources=sources.filter(x=>x!==s);s.disconnect()};
+            s.start(when,offset);nextWhen=when+(.4-offset)/speed;nextBeat++;
+        }
+    }
+    function audioError(e){enabled=false;stopAudio();$("sound").textContent="Sound on";$("audioStatus").textContent="IRIE · "+e.message}
     function render(){
         runtime.frame(t,original);
         const p=runtime.pixels(),o=img.data;
@@ -34,37 +69,61 @@ async function start(){
         ctx.putImageData(img,0,0);cv.style.display="block";count++;
     }
     $("chapter").value="0";$("pause").textContent="Pause";$("speed").value="1";
-    $("chapter").onchange=()=>{original=$("chapter").value==="original";t=original?0:12*Number($("chapter").value)+1;render()};
-    $("pause").onclick=()=>{playing=!playing;$("pause").textContent=playing?"Pause":"Play"};
-    $("reset").onclick=()=>{t=0;render()};
-    $("speed").oninput=ev=>speed=Number(ev.target.value);
-    for(const n of ["pause","reset","chapter"])$(n).disabled=false;
-    function tick(now){
+    $("chapter").onchange=()=>{original=$("chapter").value==="original";t=original?0:12*Number($("chapter").value);stopAudio();render()};
+    $("pause").onclick=()=>{playing=!playing;stopAudio();$("pause").textContent=playing?"Pause":"Play"};
+    $("reset").onclick=()=>{t=0;stopAudio();render()};
+    $("speed").oninput=ev=>{speed=Number(ev.target.value);stopAudio()};
+    $("sound").onclick=async()=>{
         if(id!==generation)return;
+        if(enabled){enabled=false;stopAudio();$("sound").textContent="Sound on";$("audioStatus").textContent="IRIE · muted";return}
         try{
-            const dt=Math.min(.1,(now-last)/1000);last=now;
-            if(playing){t=(t+dt*speed)%(original?86400:runtime.duration());render();if(!original)$("chapter").value=String(runtime.chapter(t))}
-            if(now-stamp>=1000){report("ATUM PASS · IndexedDB · RAITH · "+(playing?Math.round(count*1000/(now-stamp))+" FPS":"paused")+" · 1280×720 RGB565");stamp=now;count=0}
+            const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+            if(!Audio)throw Error("audio unsupported by host");
+            if(!audio){audio=new Audio();gain=audio.createGain();gain.gain.value=.45;gain.connect(audio.destination)}
+            await audio.resume();if(audio.state!=="running")throw Error("audio blocked by host");
+            enabled=true;stopAudio();schedule();$("sound").textContent="Mute";$("audioStatus").textContent="IRIE · PCM scheduled";
+        }catch(e){audioError(e)}
+    };
+    function tick(now){
+        if(id!==generation){stopAudio();if(audio)audio.close().catch(()=>{});return}
+        try{
+            const dt=Math.max(0,(now-last)/1000);last=now;
+            if(playing){const old=t;t=(t+dt*speed)%(original?86400:runtime.duration());if(t<old||dt>.5)stopAudio();render();if(!original)$("chapter").value=String(runtime.chapter(t))}
+            try{schedule()}catch(e){audioError(e)}
+            if(now-stamp>=1000){$("metrics").textContent=(playing?Math.round(count*1000/(now-stamp))+" FPS":"Paused")+" · "+runtime.frameCount()+" frames";stamp=now;count=0}
             requestAnimationFrame(tick);
-        }catch(e){report("FAIL: "+e.message)}
+        }catch(e){stopAudio();report("Render failed · "+e.message);$("mode").textContent="ERROR"}
     }
-    render();$("repair").hidden=true;report("ATUM CRC PASS · IndexedDB · Spectacle active");requestAnimationFrame(tick);
+    render();$("setup").hidden=true;$("controls").hidden=false;$("mode").textContent=mode;
+    report("ATUM CRC ✓ · RAITH first frame ✓ · 1280×720 RGB565");requestAnimationFrame(tick);
 }
-
 async function action(install){
     if(busy)return;busy=true;$("boot").disabled=true;$("file").disabled=true;
     try{
-        report(install?"Verifying and installing package...":"Checking IndexedDB...");
+        let runtime,mode="STORED";
         if(install){
             const file=$("file").files[0];
-            if(!file)throw Error("No package selected");
-            await installPackage(indexedDB,manifest,new Uint8Array(await file.arrayBuffer()));
-        }
-        await start();
-    }catch(e){$("repair").hidden=false;report("FAIL · "+e.message)}
-    finally{busy=false;$("boot").disabled=false;$("file").disabled=false}
+            if(file)selected=new Uint8Array(await file.arrayBuffer());
+            if(!selected)throw Error("Choose spectacle.atum");
+            report("Checking package hashes…");
+            await unpackPackage(selected,manifest);
+            if($("persist").checked){
+                report("Installing verified package…");await installPackage(indexedDB,manifest,selected);
+                report("ATUM · booting RAITH from IndexedDB…");runtime=await bootInstalled(indexedDB,manifest);
+            }else{
+                mode="SESSION";report("ATUM · booting verified session image…");runtime=await bootSession(selected,manifest);
+            }
+        }else{report("Checking IndexedDB…");runtime=await bootInstalled(indexedDB,manifest)}
+        await start(runtime,mode);selected=null;
+    }catch(e){
+        $("repair").hidden=false;
+        report(e.message==="Package not installed"?"First boot · install package":"Boot unavailable · "+e.message);
+        if(install&&selected){$("retry").hidden=false}
+    }finally{busy=false;$("boot").disabled=false;$("file").disabled=false}
 }
+const retry=document.createElement("button");retry.id="retry";retry.hidden=true;retry.textContent="Retry selected package";$("repair").appendChild(retry);
 $("boot").onclick=()=>action(false);
 $("file").onchange=()=>action(true);
+retry.onclick=()=>action(true);
 action(false);
 </script>

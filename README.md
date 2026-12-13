@@ -9,6 +9,10 @@ Start with [llms.txt](llms.txt). The new ATUM distribution is published after CI
 
 Integration demo of RAITH (display), RASTA (raster primitives) and KEHMRA (vector graphics). The organic spectacle animates the original color SVG, including its cubic control points and linear/radial gradients, at 1280x720.
 
+## Chat launcher recovery and sound
+
+The installed launcher shows actual ATUM/RAITH first-frame status and FPS. First boot is a normal setup state, not a crash. Select the verified package; optionally disable Remember to run only for the current session when persistence is unavailable. Tap Sound on to enable the original IRIE-generated PCM score. Browser audio and real-device playback remain subject to host acceptance. The C++ graphics compositor is unchanged.
+
 ## Desktop (Linux)
 
 Install CMake, a C++ compiler, Git and SDL3 development libraries.

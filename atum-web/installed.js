@@ -58,8 +58,12 @@ async function readPackage(idb,m){
     return unpackPackage(data,m);
 }
 async function bootInstalled(idb,m){
-    const {burner,raith,app}=await readPackage(idb,m);
-    // Verified snapshot of committed persistent storage. The normal boot path
+    return bootPackageSnapshot(await readPackage(idb,m),m);
+}
+// Explicit session-only boot uses the same verified modules, not persistent storage.
+async function bootSession(bytes,m){return bootPackageSnapshot(await unpackPackage(bytes,m),m)}
+async function bootPackageSnapshot({burner,raith,app},m){
+    // Verified snapshot of committed persistent storage or explicit session file. The boot path
     // is deliberately read-only; it does not claim synchronous durable writes.
     const cap=1024*1024;
     if(RAITH_ADDRESS+raith.length>APP_ADDRESS||APP_ADDRESS+app.length>cap)throw Error("Image exceeds storage");

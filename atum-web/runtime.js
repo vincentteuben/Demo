@@ -88,6 +88,12 @@ async function bootStoredSpectacle(store,burner,manifest){
         pixels:()=>new Uint8Array(e.memory.buffer,e.raith_pixels(),N*2),
         duration:()=>app?app.demo_duration():120,
         chapter:t=>app?app.demo_chapter(t):0,
+        audioBeat(beat){
+            if(!app||typeof app.demo_audio_beat!=="function")throw Error("IRIE unavailable");
+            const ptr=app.demo_audio_beat(beat);
+            if(!ptr||app.demo_audio_rate()!==48000||app.demo_audio_count()!==19200)throw Error("IRIE PCM unavailable");
+            return new Int16Array(app.memory.buffer,ptr,19200).slice();
+        },
         frameCount:()=>frames
     };
 }

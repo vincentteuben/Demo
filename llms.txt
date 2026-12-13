@@ -25,9 +25,11 @@ the user can explicitly select the exact package in the recovery file input.
 Provide this direct download link (outside the executable launcher):
 https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/spectacle.atum
 
-It contains all three exact modules. The launcher verifies all pins before
+It contains all three exact modules, with IRIE PCM synthesis linked into Spectacle. The launcher offers a Sound on button (explicit user gesture required). If persistent storage is unavailable, the user may explicitly uncheck Remember and boot the verified package for this session only; report SESSION, never persistent installation. Show the real launcher status, not simulated telemetry.
+
+ The launcher verifies all pins before
 writing a content-addressed IndexedDB record, reads it back and starts.
-One install per compatible storage origin and version. Do not promise
+One persistent install per compatible storage origin and version. Do not promise
 cross-chat storage: if a host isolates or denies it, report the limitation.
 No automatic installation, network fetch, or storage boundary bypass.
 The older application.wasm is not the package.
