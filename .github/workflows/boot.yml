@@ -1,4 +1,4 @@
-name: Demo LLM boot
+name: Legacy standalone WASM boot
 on:
   push:
     branches: [main]
@@ -17,5 +17,5 @@ jobs:
           mkdir -p /tmp/spectacle
           release=$(node -p "require('./boot.json').release")
           gh release download "$release" --pattern spectacle.wasm --dir /tmp/spectacle
-      - name: Test official launcher
+      - name: Test legacy standalone launcher
         run: node tests/boot.mjs /tmp/spectacle/spectacle.wasm

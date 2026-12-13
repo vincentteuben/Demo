@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "source": "5fac09cf9943728c70f57b205125ec40aec8ddab",
+  "source": "bfb46f0000f48b10fe94ddec21934935ac1bcf52",
   "release": "spectacle-complete",
-  "bytes": 281856,
-  "sha256": "1e797181258298f42d1ed83b24402102f79c11bec009cb98f6a1f829592f99f6",
+  "bytes": 280691,
+  "sha256": "5601b4d7f0db14a0bd38fd30ae9ff9230bfb85d8347fba8d2b87e597ef22c9ef",
   "width": 1280,
   "height": 720,
   "format": "RGB565",

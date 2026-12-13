@@ -6,7 +6,7 @@
 <div id="message" role="status">Looking for verified Demo module...</div>
 <div id="install" hidden>
 <a href="https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.wasm" target="_blank" rel="noopener" style="color:#e5cc98">Download the official spectacle.wasm</a>
-<p>Choose the 281856-byte WASM to start. Optionally remember this exact public binary on this device.</p>
+<p>Choose the 280691-byte WASM to start. Optionally remember this exact public binary on this device.</p>
 <label><input id="remember" type="checkbox"> Remember verified module for future boots</label>
 <input id="file" type="file" style="display:block;margin:10px auto;max-width:250px">
 <button id="retry">Check saved module again</button>
@@ -21,7 +21,7 @@
 </div>
 <script>
 (()=>{
-const PIN={"schema":1,"source":"5fac09cf9943728c70f57b205125ec40aec8ddab","release":"spectacle-complete","bytes":281856,"sha256":"1e797181258298f42d1ed83b24402102f79c11bec009cb98f6a1f829592f99f6","width":1280,"height":720,"format":"RGB565","duration":120,"chapters":10,"url":"https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.wasm"};
+const PIN={"schema":1,"source":"bfb46f0000f48b10fe94ddec21934935ac1bcf52","release":"spectacle-complete","bytes":280691,"sha256":"5601b4d7f0db14a0bd38fd30ae9ff9230bfb85d8347fba8d2b87e597ef22c9ef","width":1280,"height":720,"format":"RGB565","duration":120,"chapters":10,"url":"https://github.com/vincentteuben/Demo/releases/download/spectacle-complete/spectacle.wasm"};
 const $=id=>document.getElementById(id);
 const DB="SPECTACLE_DEMO",STORE="modules",KEY=PIN.sha256;
 // BEGIN RUNTIME
