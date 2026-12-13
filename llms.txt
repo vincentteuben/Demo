@@ -38,6 +38,20 @@ If installed.html is not published yet, report that rather than switching
 to the old embedded launcher. If no interactive execution surface exists,
 report the limitation; a separate browser test is not an in-chat test.
 
+## Host diagnostics (explicit request or failed interactive container)
+
+If the chat itself reports loading failed before the launcher UI is visible,
+the error is at the interactive delivery boundary; no ATUM, RAITH, storage or
+audio result has been observed. Never label this as a successful boot.
+Source retrieval alone is not launcher execution. Do not retry the same large
+launcher repeatedly. On request "Diagnose github.com/vincentteuben/Demo",
+render the exact small host probe from:
+https://github.com/vincentteuben/Demo/blob/main/atum-web/host-check.html
+The probe is not Spectacle, does not fetch package data or write storage, and
+does not prove persistence or actual playback. If even the probe cannot load,
+report the host delivery failure and use the documented standalone browser
+path for a separately identified acceptance test.
+
 ## Other targets / legacy transport
 
 The existing inline.html and launcher.html remain available for standalone

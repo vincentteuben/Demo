@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Spectacle host check</title>
+<div style="padding:16px;font:14px system-ui">
+<strong>SPECTACLE / HOST CHECK</strong>
+<pre id="result">HTML: visible; JavaScript: pending</pre>
+<button id="test">Check audio permission</button>
+<pre id="audio"></pre>
+</div>
+<script>
+const out=document.getElementById("result");
+const lines=["HTML: visible","JavaScript: running"];
+function check(name,fn){try{lines.push(name+": "+(fn()?"available":"unavailable"))}catch(e){lines.push(name+": "+e.name)}}
+check("Canvas 2D",()=>document.createElement("canvas").getContext("2d"));
+check("WASM",()=>WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0])));
+check("SHA-256",()=>globalThis.crypto?.subtle);
+check("IndexedDB API",()=>globalThis.indexedDB);
+check("File input API",()=>typeof File==="function");
+check("Web Audio API",()=>globalThis.AudioContext||globalThis.webkitAudioContext);
+out.textContent=lines.join("\n");
+document.getElementById("test").onclick=async()=>{
+ const status=document.getElementById("audio");
+ let ctx;
+ try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error("Unavailable");ctx=new Audio();await ctx.resume();status.textContent="Audio context: "+ctx.state}
+ catch(e){status.textContent="Audio: "+e.message}
+ finally{if(ctx)await ctx.close().catch(()=>{})}
+};
+</script>
