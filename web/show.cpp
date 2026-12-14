@@ -26,7 +26,8 @@ struct Polar {float r,a,x,y;};
 #ifdef SPECTACLE_TAB5
 uint16_t* artwork=nullptr;
 Polar* polar=nullptr;
-uint16_t* outgoing=nullptr;
+uint16_t* rampage_base=nullptr;
+bool rampage_ready=false;
 #else
 alignas(16) uint16_t artwork[texture_w*texture_h];
 #ifndef SPECTACLE_CARDPUTER
@@ -49,8 +50,8 @@ bool prepare(){
     constexpr auto caps=MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
     artwork=static_cast<uint16_t*>(heap_caps_aligned_alloc(16,size_t(texture_w)*texture_h*sizeof(uint16_t),caps));
     polar=static_cast<Polar*>(heap_caps_aligned_alloc(16,size_t(BW)*BH*sizeof(Polar),caps));
-    outgoing=static_cast<uint16_t*>(heap_caps_aligned_alloc(16,size_t(LW)*LH*sizeof(uint16_t),caps));
-    if(!artwork||!polar||!outgoing){release();return false;}
+    rampage_base=static_cast<uint16_t*>(heap_caps_aligned_alloc(16,size_t(PW)*PH*sizeof(uint16_t),caps));
+    if(!artwork||!polar||!rampage_base){release();return false;}
 #endif
     for(int i=0;i<N;++i)sine[i]=std::sin(TAU*i/N);
 #ifndef SPECTACLE_CARDPUTER
@@ -265,6 +266,11 @@ void vectorLabel(Kehmra& k,float x,float y,const char* s,float size,uint32_t c){
 uint32_t rgba565(uint16_t c){unsigned r=c>>11,g=(c>>5)&63,b=c&31;return ((r<<3|r>>2)<<24)|((g<<2|g>>4)<<16)|((b<<3|b>>2)<<8)|255u;}
 void rampage(Ink d,float t){
     TextDisplay target(d.p);Rasta r(target);Kehmra k(target);
+#ifdef SPECTACLE_TAB5
+    if(rampage_ready){
+        std::copy_n(rampage_base,size_t(PW)*PH,d.p);
+    }else{
+#endif
     r.clear(0x160b36ff);
     // A genuine KEHMRA rounded CRT bezel, framing a RASTA-only raster show.
     k.begin_path();k.move_to(114,72);k.line_to(1166,72);
@@ -274,6 +280,11 @@ void rampage(Ink d,float t){
     k.cubic_to(46,104,60,72,114,72);k.close_path();
     k.draw_path(KehmraPaint{0x383260ff,0xd4c0ffff,3});
     r.fill_rect(80,107,1120,505,0x080c22ff);
+#ifdef SPECTACLE_TAB5
+        std::copy_n(d.p,size_t(PW)*PH,rampage_base);
+        rampage_ready=true;
+    }
+#endif
     for(int i=0;i<14;++i){
         int y=164+i*25+int(16*wave(t*2+i*.45f));
         uint32_t c=rgba565(rainbow(i*.43f+t*1.6f,.85f));
@@ -528,7 +539,8 @@ bool drawChapter(Spectacle& original,int chapter,float local,uint16_t* output){
 void release(){
     std::free(artwork);artwork=nullptr;
     std::free(polar);polar=nullptr;
-    std::free(outgoing);outgoing=nullptr;
+    std::free(rampage_base);rampage_base=nullptr;
+    rampage_ready=false;
     prepared=false;
 }
 #endif
@@ -539,7 +551,7 @@ bool frame(Spectacle& original,double seconds,uint16_t* output){
     int chapter=std::min(chapters-1,int(t/chapter_seconds));
     float local=t-chapter*chapter_seconds;
     if(!drawChapter(original,chapter,local,output))return false;
-#ifndef SPECTACLE_CARDPUTER
+#if !defined(SPECTACLE_CARDPUTER) && !defined(SPECTACLE_TAB5)
     // Alternating hard cuts and sharp diagonal wipes; no blank frame or strobe.
     if(chapter%3!=2&&local<.62f){
         int previous=(chapter+chapters-1)%chapters;
