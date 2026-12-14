@@ -10,6 +10,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#ifdef SPECTACLE_TAB5
+#include <esp_heap_caps.h>
+#include <cstdlib>
+#endif
 
 namespace Show {
 namespace {
@@ -18,10 +22,16 @@ constexpr float PI=3.14159265358979323846f,TAU=2*PI;
 constexpr int LW=1280,LH=720;
 constexpr int PW=Show::W,PH=Show::H;
 constexpr int BW=(PW+1)/2,BH=(PH+1)/2,N=2048;
-alignas(16) uint16_t artwork[texture_w*texture_h];
 struct Polar {float r,a,x,y;};
+#ifdef SPECTACLE_TAB5
+uint16_t* artwork=nullptr;
+Polar* polar=nullptr;
+uint16_t* outgoing=nullptr;
+#else
+alignas(16) uint16_t artwork[texture_w*texture_h];
 #ifndef SPECTACLE_CARDPUTER
 Polar polar[BW*BH];
+#endif
 #endif
 inline Polar polar_at(int x,int y){
     float X=(2*x*float(LW)/PW-LW*.5f)/360.f;
@@ -33,13 +43,21 @@ bool prepared=false;
 float clamp01(float x){return std::clamp(x,0.f,1.f);}
 float smooth(float x){x=clamp01(x);return x*x*(3-2*x);}
 float wave(float x){return sine[static_cast<unsigned>(static_cast<int>(x*(N/TAU)))&(N-1)];}
-void prepare(){
-    if(prepared)return;
+bool prepare(){
+    if(prepared)return true;
+#ifdef SPECTACLE_TAB5
+    constexpr auto caps=MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+    artwork=static_cast<uint16_t*>(heap_caps_aligned_alloc(16,size_t(texture_w)*texture_h*sizeof(uint16_t),caps));
+    polar=static_cast<Polar*>(heap_caps_aligned_alloc(16,size_t(BW)*BH*sizeof(Polar),caps));
+    outgoing=static_cast<uint16_t*>(heap_caps_aligned_alloc(16,size_t(LW)*LH*sizeof(uint16_t),caps));
+    if(!artwork||!polar||!outgoing){release();return false;}
+#endif
     for(int i=0;i<N;++i)sine[i]=std::sin(TAU*i/N);
 #ifndef SPECTACLE_CARDPUTER
     for(int y=0;y<BH;++y)for(int x=0;x<BW;++x)polar[y*BW+x]=polar_at(x,y);
 #endif
     prepared=true;
+    return true;
 }
 uint16_t rgb(int r,int g,int b){
     return uint16_t((std::clamp(r,0,255)>>3)<<11|(std::clamp(g,0,255)>>2)<<5|(std::clamp(b,0,255)>>3));
@@ -482,7 +500,7 @@ void scene(Ink d,uint16_t key,int chapter,float t){
     }}
 }
 
-#ifndef SPECTACLE_CARDPUTER
+#if !defined(SPECTACLE_CARDPUTER) && !defined(SPECTACLE_TAB5)
 alignas(16) uint16_t outgoing[LW*LH];
 #endif
 bool drawChapter(Spectacle& original,int chapter,float local,uint16_t* output){
@@ -506,9 +524,17 @@ bool drawChapter(Spectacle& original,int chapter,float local,uint16_t* output){
     return true;
 }
 }
+#ifdef SPECTACLE_TAB5
+void release(){
+    std::free(artwork);artwork=nullptr;
+    std::free(polar);polar=nullptr;
+    std::free(outgoing);outgoing=nullptr;
+    prepared=false;
+}
+#endif
 bool frame(Spectacle& original,double seconds,uint16_t* output){
     if(!output||!std::isfinite(seconds)||seconds<0)return false;
-    prepare();
+    if(!prepare())return false;
     float t=float(std::fmod(seconds,double(duration)));
     int chapter=std::min(chapters-1,int(t/chapter_seconds));
     float local=t-chapter*chapter_seconds;
