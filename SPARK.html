@@ -1,0 +1,16 @@
+<input id="pkg" type="file" accept=".atum"><pre id="msg">Select spectacle.atum</pre><canvas id="cv" width="1280" height="720" style="width:100%"></canvas>
+<script>
+document.getElementById("pkg").onchange=async e=>{const s=document.getElementById("msg"),c=document.getElementById("cv");e.target.disabled=true;try{
+const b=new Uint8Array(await e.target.files[0].arrayBuffer()),h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
+if(b.length!==284254||h!=="9c7ef03bd06d61da62ee3fd25945efcad376e7ca03a6eb49bb6e982df1f31759"||String.fromCharCode(...b.slice(0,8))!=="ATUMPKG1")throw Error("Package integrity failed");
+const mem=new Uint8Array(1048576),N=921600;mem.set(b.slice(1162,1694),256);mem.set(b.slice(1694),65536);
+let a,r,p;const inst=(bytes,imports)=>new WebAssembly.Instance(new WebAssembly.Module(bytes),imports).exports;
+function app(){let v=()=>new DataView(p.memory.buffer),z=()=>0,bad=()=>8,zero=(x,y)=>{v().setUint32(x,0,true);v().setUint32(y,0,true);return 0},fail=()=>{throw Error("WASM abort")};
+p=inst(mem.slice(65536,65536+282560),{env:{emscripten_notify_memory_growth:z,emscripten_resize_heap:z,abort:fail},wasi_snapshot_preview1:{proc_exit:fail,fd_write:(f,i,n,w)=>{let t=0;for(let j=0;j<n;j++)t+=v().getUint32(i+8*j+4,true);v().setUint32(w,t,true);return 0},fd_close:bad,fd_seek:bad,fd_read:bad,fd_fdstat_get:bad,environ_sizes_get:zero,environ_get:z,args_sizes_get:zero,args_get:z,clock_time_get:(i,k,x)=>{v().setBigUint64(x,BigInt(Math.floor(performance.now()*1e6)),true);return 0}}});
+p._initialize();if(p.demo_width()!==1280||p.demo_height()!==720||p.demo_init()!==0)throw Error("Application init failed")}
+a=inst(b.slice(8,1162),{atum:{capacity:()=>mem.length,read:x=>x>=0&&x<mem.length?mem[x]:-1,write:()=>0,execute:(x,n,y)=>{try{r=inst(new Uint8Array(a.memory.buffer,x,n).slice(),{raith:{render:(t,q,k)=>{if(k!==N)return 1;if(!p)app();if(p.demo_frame(t)!==0)return 1;new Uint16Array(r.memory.buffer,q,k).set(new Uint16Array(p.memory.buffer,p.demo_pixels(),k));return 0}}});if(r.raith_width()!==1280||r.raith_height()!==720)return 0;new DataView(a.memory.buffer).setInt32(y,r.kernel(),true);return 1}catch(err){s.textContent=err.message;return 0}}}});
+if(!a.burner_boot(256)||a.burner_result()!==0)throw Error("ATUM boot failed: "+s.textContent);
+const ctx=c.getContext("2d"),im=ctx.createImageData(1280,720),o=im.data,start=performance.now();let frames=0;
+function tick(now){try{if(r.raith_frame(((now-start)/1000)%120)!==0)throw Error("RAITH frame failed");const d=new Uint8Array(r.memory.buffer,r.raith_pixels(),N*2);for(let i=0;i<N;i++){const v=d[2*i]*256+d[2*i+1];o[4*i]=(v>>11)*255/31;o[4*i+1]=((v>>5)&63)*255/63;o[4*i+2]=(v&31)*255/31;o[4*i+3]=255}ctx.putImageData(im,0,0);s.textContent="ATUM CRC PASS | RAITH frames: "+(++frames);requestAnimationFrame(tick)}catch(err){s.textContent=err.message;e.target.disabled=false}}tick(start)
+}catch(err){s.textContent=err.message;e.target.disabled=false}};
+</script>
