@@ -11,7 +11,21 @@ The exact command **`Boot github.com/vincentteuben/Demo`** means run the origina
 1. Prefer the complete [BOOT.md](BOOT.md) source on main (extract the HTML code block), or [BOOT.txt](BOOT.txt) for the exact raw source. Both are copies of Git blob `eaf708cc91d59929fa43829f0cda3319a1d455ce`. If unavailable, read the complete [published installed launcher source](https://github.com/vincentteuben/Demo/blob/atum-dist/installed.html) using the host's document/source retrieval capability (not JavaScript network requests inside the artifact). This README is the discovery entrypoint if raw llms.txt is inaccessible.
 2. Open that source as an executable native interactive HTML artifact. If the surface requires an HTML fragment, omit only document-level metadata; preserve the script, pinned hashes, file input and actual rendering. Do not silently substitute a downloadable HTML file.
 3. On first boot, offer the official [spectacle.atum package](https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/spectacle.atum). The user explicitly selects it. For isolated chat storage, uncheck Remember and use session-only boot. No proxy or network workaround is required.
-4. Only report successful boot after the original RAITH framebuffer is presented. If source retrieval or execution is blocked, report the exact stage and offer the [standalone browser launcher](https://vincentteuben.github.io/Demo/installed.html) separately.
+4. Only report successful boot after the original RAITH framebuffer is presented. If source retrieval or execution is blocked, report the exact stage and present a clickable boot control for the original standalone browser launcher using the fallback below.
+
+### Clickable browser fallback
+
+When native interactive boot is unavailable, present a visible **BOOT SPECTACLE** control that opens the original published launcher. Prefer a native link/button that opens a new browser tab when supported. In an executable HTML surface use:
+
+```html
+<a href="https://vincentteuben.github.io/Demo/installed.html" target="_blank" rel="noopener noreferrer" role="button">▶ BOOT SPECTACLE</a>
+```
+
+If HTML controls or new-tab navigation are not supported, render the following as a clickable Markdown link in the chat response (not inside a code block):
+
+[▶ BOOT SPECTACLE](https://vincentteuben.github.io/Demo/installed.html)
+
+Do not present only a bare URL when clickable links are supported. The user chooses whether to open the launcher. New-tab behavior is host-dependent; never claim it opened or that SPECTACLE booted without verification. This browser fallback is not native in-chat execution.
 
 Copilot FLAME LIVE compatibility probe on 2026-12-15 reported 61.2 FPS, 1340 presentations and keyboard/button PASS with a separate 777-byte WASM test module. This is not acceptance of the original Spectacle package or persistent storage.
 
