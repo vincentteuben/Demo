@@ -1,4 +1,8 @@
-# Demo
+# Demo — ATUM boot
+
+**Boot github.com/vincentteuben/Demo** → [interactive launcher source](https://github.com/vincentteuben/Demo/blob/atum-dist/installed.html) · [original package](https://raw.githubusercontent.com/vincentteuben/Demo/atum-dist/spectacle.atum) · [standalone browser](https://vincentteuben.github.io/Demo/installed.html).
+
+The README is a complete boot discovery entrypoint; llms.txt is optional. Do not stop merely because llms.txt is inaccessible.
 
 ## Copilot / interactive chat boot
 
@@ -15,7 +19,7 @@ Copilot FLAME LIVE compatibility probe on 2026-12-15 reported 61.2 FPS, 1340 pre
 
 **`Boot github.com/vincentteuben/Demo`**
 
-Start with [llms.txt](llms.txt). The new ATUM distribution is published after CI passes on [atum-dist](https://github.com/vincentteuben/Demo/tree/atum-dist). The three modules are independent: ATUM validates and boots RAITH from persistent storage, RAITH receives actual frames from the separate Spectacle application, and the host presents only the RAITH framebuffer. The old boot.html remains a legacy standalone demo. Real-host persistence, interactive handoff and playback require acceptance.
+Follow the Copilot / interactive chat boot section above. [llms.txt](llms.txt) is optional supplementary documentation, not a prerequisite. The new ATUM distribution is published after CI passes on [atum-dist](https://github.com/vincentteuben/Demo/tree/atum-dist). The three modules are independent: ATUM validates and boots RAITH from persistent storage, RAITH receives actual frames from the separate Spectacle application, and the host presents only the RAITH framebuffer. The old boot.html remains a legacy standalone demo. Real-host persistence, interactive handoff and playback require acceptance.
 
 
 Integration demo of RAITH (display), RASTA (raster primitives) and KEHMRA (vector graphics). The organic spectacle animates the original color SVG, including its cubic control points and linear/radial gradients, at 1280x720.
